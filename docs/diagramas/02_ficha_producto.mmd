@@ -1,0 +1,31 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Visitante o cliente
+  participant F as Frontend<br/>catalogo.js (modal)
+  participant A as API REST<br/>productos.js
+  participant M as MongoDB<br/>productos
+
+  U->>F: Hace clic en una tarjeta
+  Note over F: openProductModal(id)<br/>muestra "Cargando ficha..."
+  F->>A: GET /api/productos/:id
+  Note over A: idDeParametro():<br/>entero positivo
+  break El id no es válido
+    A-->>F: 400 DATOS_INVALIDOS
+    F-->>U: "No se pudo cargar la ficha"
+  end
+  A->>M: productos.findOne({ _id: id })
+  M-->>A: documento o null
+  break El producto no existe
+    A-->>F: 404 NO_ENCONTRADO
+    F-->>U: "No se pudo cargar la ficha"
+  end
+  Note over A: productoDTO(): campos comunes<br/>y los del subtipo (single,<br/>sellado o accesorio)
+  A-->>F: 200 { id_producto, nombre,<br/>precio_actual, ... }
+  Note over F: Descarta la respuesta si el modal<br/>ya se cerró · esc() en todo texto
+  F-->>U: Ficha: imagen, precio,<br/>especificaciones y stock
+  opt Hay stock
+    U->>F: Añadir al carrito
+    Note over F: addToCart() en localStorage<br/>y closeModal()
+    F-->>U: Sube el contador del carrito
+  end

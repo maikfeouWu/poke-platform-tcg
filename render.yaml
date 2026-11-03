@@ -1,4 +1,18 @@
 # render.yaml — Blueprint de despliegue para Render (https://render.com)
+<<<<<<< HEAD
+=======
+#
+# Cómo usarlo (detalle completo en DEPLOY.md):
+#   1. Crea un clúster gratuito en MongoDB Atlas y copia su cadena de conexión.
+#   2. Sube este repo a GitHub (debe incluir este archivo en la raíz).
+#   3. En Render: New + > Blueprint > conecta el repo. Render te pedirá los valores
+#      de MONGODB_URI y ADMIN_PASSWORD (variables secretas: no se escriben aquí).
+#   4. Apply.
+#
+# El mismo servicio Express sirve la API (/api/...) y el frontend estático
+# (index.html, checkout.html, cuenta.html, admin.html), así que con un solo
+# servicio queda desplegada la aplicación completa.
+>>>>>>> f059cb4 (Avance numero 2)
 
 services:
   - type: web
@@ -13,3 +27,17 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20.11.0
+<<<<<<< HEAD
+=======
+      - key: NODE_ENV
+        value: production
+      # Cadena de conexión de MongoDB Atlas (contiene la contraseña: nunca va en el repositorio)
+      - key: MONGODB_URI
+        sync: false
+      # Secreto con el que se firman los tokens de sesión (JWT); Render genera uno aleatorio
+      - key: JWT_SECRET
+        generateValue: true
+      # Contraseña de la cuenta administradora de ejemplo (etienne.admin@mokatcg.cl)
+      - key: ADMIN_PASSWORD
+        sync: false
+>>>>>>> f059cb4 (Avance numero 2)

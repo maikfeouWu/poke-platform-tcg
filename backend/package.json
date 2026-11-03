@@ -1,21 +1,31 @@
 {
   "name": "moka-tcg-backend",
-  "version": "1.0.0",
-  "description": "Backend Etapa 1 - Moka Tcg / Poke-Platform TCG (Express + SQLite)",
+  "version": "2.0.0",
+  "description": "Backend Etapa 2 - Moka Tcg / Poke-Platform TCG (Express + MongoDB + JWT)",
   "main": "server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "reset-db": "rimraf data/pokevault.db && node server.js --reset-only",
-    "export-seed": "node export-seed.js"
+    "seed": "node seed/cli.js",
+    "seed:reset": "node seed/cli.js --reset",
+    "smoke": "node scripts/smoke.js",
+    "docs:mongosh": "node scripts/export-mongosh.js",
+    "docs:validar": "node scripts/validar-ejemplos.js",
+    "verify:nosql": "node --no-warnings scripts/verificar-consultas.js",
+    "test": "node --test test/api.test.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
-    "express": "^4.19.2"
-  },
-  "devDependencies": {
-    "rimraf": "^5.0.7"
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.9.0"
   }
 }

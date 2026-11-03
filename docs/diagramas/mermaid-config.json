@@ -1,0 +1,10 @@
+{
+  "fontFamily": "Liberation Sans, Arial, sans-serif",
+  "themeVariables": { "fontFamily": "Liberation Sans, Arial, sans-serif" },
+  "sequence": {
+    "actorFontFamily": "Liberation Sans, Arial, sans-serif",
+    "noteFontFamily": "Liberation Sans, Arial, sans-serif",
+    "messageFontFamily": "Liberation Sans, Arial, sans-serif",
+    "useMaxWidth": false
+  }
+}

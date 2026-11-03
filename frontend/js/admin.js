@@ -1,4 +1,81 @@
 // admin.js — Mantenedores Productos / Usuarios + gestión de Pedidos
+//
+// La pantalla oculta el panel a quien no es administrador, pero eso es solo una
+// comodidad: la seguridad real está en el servidor, que responde 401/403 a toda
+// llamada sin un token de administrador válido (backend/middleware/auth.js).
+// Todo dato que viene de la API se pasa por esc() antes de usar innerHTML.
+
+const guard = document.getElementById('adminGuard');
+const contenido = document.getElementById('adminContent');
+const aviso = document.getElementById('adminMsg');
+let avisoTimer;
+
+const ESTILO_INPUT = 'background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;';
+
+// --- Avisos y control de acceso ------------------------------------------------
+function avisar(texto, tipo = 'ok', lineas = []) {
+  clearTimeout(avisoTimer);
+  aviso.className = `notice admin-notice ${tipo === 'error' ? 'is-error' : 'is-ok'}`;
+  aviso.replaceChildren(document.createTextNode(texto)); // texto plano: nunca HTML
+  if (lineas.length) {
+    const ul = document.createElement('ul');
+    lineas.forEach((l) => {
+      const li = document.createElement('li');
+      li.textContent = l;
+      ul.appendChild(li);
+    });
+    aviso.appendChild(ul);
+  }
+  aviso.style.display = 'block';
+  aviso.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  avisoTimer = setTimeout(() => { aviso.style.display = 'none'; }, tipo === 'error' ? 14000 : 4000);
+}
+
+function mostrarRestringido(titulo, texto, enlace) {
+  contenido.style.display = 'none';
+  guard.style.display = 'block';
+  document.getElementById('guardTitulo').textContent = titulo;
+  document.getElementById('guardTexto').textContent = texto;
+  const link = document.getElementById('guardLink');
+  link.style.display = enlace ? 'inline-flex' : 'none';
+  link.textContent = enlace || '';
+}
+
+// Errores de la API: si el token venció se vuelve a la pantalla de acceso.
+function manejarError(err, porDefecto) {
+  if (err.sesionExpirada) {
+    mostrarRestringido('Tu sesión expiró', 'Inicia sesión nuevamente para seguir administrando.', 'Iniciar sesión');
+    return;
+  }
+  avisar(err.error || porDefecto, 'error');
+}
+
+async function iniciarAdmin() {
+  const session = getSession();
+  if (!session) {
+    mostrarRestringido('Acceso restringido', 'Inicia sesión con una cuenta de administrador para ver este panel.', 'Iniciar sesión');
+    return;
+  }
+  try {
+    // El servidor confirma que el token sigue vigente y cuál es el rol actual.
+    const yo = await apiGet('/auth/me');
+    if (yo.rol !== 'administrador') {
+      mostrarRestringido('Sin permisos', 'Tu cuenta es de cliente: solo los administradores pueden entrar a este panel.', null);
+      return;
+    }
+    setSession({ token: session.token, usuario: yo });
+  } catch (err) {
+    if (err.codigo === 'RED') mostrarRestringido('Sin conexión', err.error, null);
+    else mostrarRestringido('Sesión no válida', err.error || 'Vuelve a iniciar sesión.', 'Iniciar sesión');
+    return;
+  }
+  guard.style.display = 'none';
+  contenido.style.display = 'block';
+  loadExpansionesAdmin();
+  loadProductosAdmin();
+  loadUsuariosAdmin();
+  loadPedidos();
+}
 
 document.getElementById('adminTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.tab-btn');
@@ -6,6 +83,9 @@ document.getElementById('adminTabs').addEventListener('click', (e) => {
   document.querySelectorAll('#adminTabs .tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
   document.querySelectorAll('.admin-panel').forEach((p) => (p.style.display = 'none'));
   document.getElementById(`panel-${btn.dataset.panel}`).style.display = 'block';
+  // El aviso pertenece a la pestaña donde ocurrió la acción: al cambiar de pestaña se oculta.
+  clearTimeout(avisoTimer);
+  aviso.style.display = 'none';
 });
 
 // --- Formulario: mostrar/ocultar campos según la categoría elegida ------
@@ -23,7 +103,7 @@ async function loadExpansionesAdmin() {
   const select = document.getElementById('expansionSelectAdmin');
   try {
     const expansiones = await apiGet('/productos/expansiones/todas');
-    select.innerHTML = expansiones.map((e) => `<option value="${e.id_expansion}">${e.nombre_set}</option>`).join('');
+    select.innerHTML = expansiones.map((e) => `<option value="${esc(e.id_expansion)}">${esc(e.nombre_set)}</option>`).join('');
   } catch (err) {
     console.error(err);
   }
@@ -34,13 +114,11 @@ async function loadProductosAdmin() {
   const tbody = document.getElementById('productosBody');
   tbody.innerHTML = '<tr><td colspan="9">Cargando…</td></tr>';
   try {
-    const expansiones = await apiGet('/productos/expansiones/todas');
-    const [sellados, accesorios, ...porExpansion] = await Promise.all([
-      apiGet('/productos?tipo_producto=sellado'),
-      apiGet('/productos?tipo_producto=accesorio'),
-      ...expansiones.map((e) => apiGet(`/productos?tipo_producto=single&id_expansion=${e.id_expansion}`)),
-    ]);
-    const singles = porExpansion.flat();
+    // La colección "productos" es polimórfica: el filtro tipo_producto es obligatorio,
+    // así que se piden las tres categorías en paralelo.
+    const [singles, sellados, accesorios] = await Promise.all(
+      ['single', 'sellado', 'accesorio'].map((t) => apiGet(`/productos?tipo_producto=${t}&limite=500`))
+    );
     const productos = [...singles, ...sellados, ...accesorios];
 
     if (!productos.length) {
@@ -48,43 +126,39 @@ async function loadProductosAdmin() {
       return;
     }
 
-    tbody.innerHTML = productos.map((p) => {
-      const categoria = p.tipo_caja ? 'sellado' : p.tipo_accesorio ? 'accesorio' : 'single';
-      const esc = (v) => (v == null ? '' : String(v).replace(/"/g, '&quot;'));
-      return `
+    tbody.innerHTML = productos.map((p) => `
       <tr>
-        <td>${p.id_producto}</td>
-        <td>${p.nombre}</td>
-        <td>${categoria}</td>
-        <td><input type="number" data-field="precio_actual" data-id="${p.id_producto}" value="${p.precio_actual}" style="width:90px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;"></td>
-        <td><input type="number" data-field="precio_sugerido" data-id="${p.id_producto}" value="${p.precio_sugerido ?? ''}" placeholder="—" style="width:90px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;"></td>
-        <td><input type="number" data-field="cantidad_disponible" data-id="${p.id_producto}" value="${p.cantidad_disponible}" style="width:64px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;"></td>
-        <td><input type="text" data-field="imagen_url" data-id="${p.id_producto}" value="${esc(p.imagen_url)}" placeholder="https://…" style="width:150px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;"></td>
-        <td><input type="text" data-field="descripcion" data-id="${p.id_producto}" value="${esc(p.descripcion)}" placeholder="Descripción…" style="width:160px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px;"></td>
+        <td>${esc(p.id_producto)}</td>
+        <td>${esc(p.nombre)}</td>
+        <td>${esc(p.tipo_producto)}</td>
+        <td><input type="number" min="1" data-field="precio_actual" value="${esc(p.precio_actual)}" style="width:90px;${ESTILO_INPUT}"></td>
+        <td><input type="number" min="1" data-field="precio_sugerido" value="${esc(p.precio_sugerido ?? '')}" placeholder="—" style="width:90px;${ESTILO_INPUT}"></td>
+        <td><input type="number" min="0" data-field="cantidad_disponible" value="${esc(p.cantidad_disponible)}" style="width:64px;${ESTILO_INPUT}"></td>
+        <td><input type="text" data-field="imagen_url" value="${esc(p.imagen_url ?? '')}" placeholder="https://…" style="width:150px;${ESTILO_INPUT}"></td>
+        <td><input type="text" data-field="descripcion" value="${esc(p.descripcion ?? '')}" placeholder="Descripción…" style="width:160px;${ESTILO_INPUT}"></td>
         <td class="row-actions">
-          <button data-save="${p.id_producto}">Guardar</button>
-          <button data-del="${p.id_producto}">Eliminar</button>
+          <button data-save="${esc(p.id_producto)}">Guardar</button>
+          <button data-del="${esc(p.id_producto)}">Eliminar</button>
         </td>
-      </tr>`;
-    }).join('');
+      </tr>`).join('');
 
     tbody.querySelectorAll('[data-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!confirm('¿Eliminar este producto?')) return;
         try {
           await apiSend('DELETE', `/productos/${btn.dataset.del}`);
+          avisar('Producto eliminado.');
           loadProductosAdmin();
         } catch (err) {
           if (err.pedidos && err.pedidos.length) {
-            const lista = err.pedidos
-              .map((p) => `  · Pedido #${p.id_orden} — ${p.estado} — ${new Date(p.fecha).toLocaleDateString('es-CL')}`)
-              .join('\n');
-            alert(
-              `No se puede eliminar: este producto ya se vendió en ${err.pedidos.length} pedido(s):\n\n${lista}\n\n` +
-              `Ve a la pestaña "Pedidos" y elimina esos pedidos primero (si son de prueba), y luego podrás borrar el producto.`
+            // 409: el producto ya se vendió (equivale al ON DELETE RESTRICT de la Etapa 1)
+            avisar(
+              `No se puede eliminar: este producto ya se vendió en ${err.pedidos.length} pedido(s). Elimina esos pedidos primero (si son de prueba) desde la pestaña "Pedidos".`,
+              'error',
+              err.pedidos.map((p) => `Pedido #${p.id_orden} — ${p.estado} — ${new Date(p.fecha).toLocaleDateString('es-CL')}`)
             );
           } else {
-            alert(err.error || 'No se pudo eliminar.');
+            manejarError(err, 'No se pudo eliminar.');
           }
         }
       });
@@ -93,87 +167,123 @@ async function loadProductosAdmin() {
     tbody.querySelectorAll('[data-save]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.save;
-        const row = btn.closest('tr');
         const payload = {};
-        row.querySelectorAll('[data-field]').forEach((input) => {
-          payload[input.dataset.field] = input.value === '' ? null : input.value;
+        btn.closest('tr').querySelectorAll('[data-field]').forEach((input) => {
+          const campo = input.dataset.field;
+          if (input.value === '') payload[campo] = null; // vacío: "no cambiar" (obligatorios) o "borrar" (opcionales)
+          else payload[campo] = input.type === 'number' ? Number(input.value) : input.value;
         });
         try {
           await apiSend('PUT', `/productos/${id}`, payload);
           btn.textContent = '✓ Guardado';
           setTimeout(() => (btn.textContent = 'Guardar'), 1200);
         } catch (err) {
-          alert(err.error || 'No se pudo actualizar el producto.');
+          manejarError(err, 'No se pudo actualizar el producto.');
         }
       });
     });
   } catch (err) {
     console.error(err);
-    tbody.innerHTML = `<tr><td colspan="9">Error cargando productos.</td></tr>`;
+    tbody.innerHTML = '<tr><td colspan="9">Error cargando productos.</td></tr>';
+    if (err.sesionExpirada) manejarError(err);
   }
 }
 
 document.getElementById('formProducto').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = new FormData(e.target);
-  try {
-    await apiSend('POST', '/productos', {
-      nombre: form.get('nombre'),
-      precio_actual: Number(form.get('precio_actual')),
-      precio_sugerido: form.get('precio_sugerido') ? Number(form.get('precio_sugerido')) : null,
-      cantidad_disponible: Number(form.get('cantidad_disponible') || 0),
-      tipo_producto: form.get('tipo_producto'),
-      imagen_url: form.get('imagen_url') || null,
-      descripcion: form.get('descripcion') || null,
-      // single
-      rareza: form.get('rareza') || null,
+  const tipo = form.get('tipo_producto');
+  const numero = (campo) => (form.get(campo) ? Number(form.get(campo)) : undefined);
+  const texto = (campo) => form.get(campo) || undefined;
+
+  const payload = {
+    nombre: form.get('nombre'),
+    precio_actual: numero('precio_actual'),
+    precio_sugerido: numero('precio_sugerido'),
+    cantidad_disponible: Number(form.get('cantidad_disponible') || 0),
+    tipo_producto: tipo,
+    imagen_url: texto('imagen_url'),
+    descripcion: texto('descripcion'),
+  };
+  if (tipo === 'single') {
+    Object.assign(payload, {
+      rareza: form.get('rareza'),
       condicion: form.get('condicion'),
       acabado: form.get('acabado'),
       idioma: form.get('idioma'),
-      id_expansion: form.get('id_expansion') ? Number(form.get('id_expansion')) : null,
-      // sellado
-      tipo_caja: form.get('tipo_caja') || null,
-      idioma_sellado: form.get('idioma_sellado'),
-      // accesorio
-      tipo_accesorio: form.get('tipo_accesorio') || null,
-      marca: form.get('marca') || null,
+      id_expansion: numero('id_expansion'),
     });
+  } else if (tipo === 'sellado') {
+    Object.assign(payload, { tipo_caja: texto('tipo_caja'), idioma_sellado: form.get('idioma_sellado') });
+  } else {
+    Object.assign(payload, { tipo_accesorio: texto('tipo_accesorio'), marca: texto('marca') });
+  }
+
+  try {
+    const r = await apiSend('POST', '/productos', payload);
     e.target.reset();
     toggleCamposPorTipo();
+    avisar(`Producto #${r.id_producto} creado.`);
     loadProductosAdmin();
   } catch (err) {
-    alert(err.error || 'No se pudo crear el producto.');
+    manejarError(err, 'No se pudo crear el producto.');
   }
 });
 
 // --- Usuarios -------------------------------------------------------------
 async function loadUsuariosAdmin() {
   const tbody = document.getElementById('usuariosBody');
-  tbody.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+  const yo = getSession();
+  tbody.innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
   try {
     const usuarios = await apiGet('/usuarios');
-    tbody.innerHTML = usuarios.map((u) => `
+    tbody.innerHTML = usuarios.map((u) => {
+      const soyYo = yo && u.id_usuario === yo.id_usuario;
+      return `
       <tr>
-        <td>${u.id_usuario}</td>
-        <td>${u.nombre}</td>
-        <td>${u.email}</td>
-        <td>${u.rol}</td>
-        <td class="row-actions"><button data-del="${u.id_usuario}">Eliminar</button></td>
-      </tr>`).join('');
+        <td>${esc(u.id_usuario)}</td>
+        <td>${esc(u.nombre)}${soyYo ? ' <small>(tú)</small>' : ''}</td>
+        <td>${esc(u.email)}</td>
+        <td>
+          <select data-rol="${esc(u.id_usuario)}" ${soyYo ? 'disabled title="No puedes cambiar tu propio rol"' : ''} style="${ESTILO_INPUT}">
+            ${['cliente', 'administrador'].map((r) => `<option value="${r}" ${r === u.rol ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+        </td>
+        <td>${u.creado_en ? esc(formatFecha(u.creado_en)) : '—'}</td>
+        <td class="row-actions">
+          <button data-save-rol="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Guardar rol</button>
+          <button data-del="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Eliminar</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    tbody.querySelectorAll('[data-save-rol]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const rol = tbody.querySelector(`[data-rol="${btn.dataset.saveRol}"]`).value;
+        try {
+          await apiSend('PUT', `/usuarios/${btn.dataset.saveRol}`, { rol });
+          avisar('Rol actualizado.');
+        } catch (err) {
+          manejarError(err, 'No se pudo actualizar el rol.');
+        }
+      });
+    });
 
     tbody.querySelectorAll('[data-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!confirm('¿Eliminar este usuario?')) return;
         try {
           await apiSend('DELETE', `/usuarios/${btn.dataset.del}`);
+          avisar('Usuario eliminado.');
           loadUsuariosAdmin();
         } catch (err) {
-          alert(err.error || 'No se pudo eliminar.');
+          manejarError(err, 'No se pudo eliminar.');
         }
       });
     });
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="5">Error cargando usuarios.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6">Error cargando usuarios.</td></tr>';
+    if (err.sesionExpirada) manejarError(err);
   }
 }
 
@@ -184,17 +294,42 @@ document.getElementById('formUsuario').addEventListener('submit', async (e) => {
     await apiSend('POST', '/usuarios', {
       nombre: form.get('nombre'),
       email: form.get('email'),
-      direccion_envio: form.get('direccion_envio'),
+      password: form.get('password'),
+      direccion_envio: form.get('direccion_envio') || undefined,
       rol: form.get('rol'),
     });
     e.target.reset();
+    avisar('Usuario creado.');
     loadUsuariosAdmin();
   } catch (err) {
-    alert(err.error || 'No se pudo crear el usuario.');
+    manejarError(err, 'No se pudo crear el usuario.');
   }
 });
 
 // --- Pedidos ----------------------------------------------------------------
+function detallePedidoHTML(o) {
+  const filas = o.items.map((i) => `
+      <tr>
+        <td>${esc(i.nombre)}</td><td>${esc(i.tipo_producto)}</td><td>${esc(i.cantidad)}</td>
+        <td>${formatCLP(i.precio_historico)}</td><td>${formatCLP(i.precio_historico * i.cantidad)}</td>
+      </tr>`).join('');
+  return `
+    <div class="order-detail">
+      <table class="data-table">
+        <thead><tr><th>Producto</th><th>Tipo</th><th>Cant.</th><th>Precio al comprar</th><th>Subtotal</th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+      <p class="order-meta">
+        Subtotal ${formatCLP(o.subtotal)} · Envío ${o.costo_envio ? formatCLP(o.costo_envio) : 'sin costo'} (${esc(o.metodo_envio)}) · Total ${formatCLP(o.total)}
+      </p>
+      <p class="order-meta">
+        Cliente: ${esc(o.cliente)} (${esc(o.cliente_email)})${o.telefono ? ' · Tel. ' + esc(o.telefono) : ''}
+        ${o.direccion_envio ? '<br>Despacho a: ' + esc(o.direccion_envio) : ''}
+        ${o.pago ? '<br>Pago ' + esc(o.pago.metodo) + ' · ref. ' + esc(o.pago.referencia) : ''}
+      </p>
+    </div>`;
+}
+
 async function loadPedidos() {
   const tbody = document.getElementById('pedidosBody');
   tbody.innerHTML = '<tr><td colspan="7">Cargando…</td></tr>';
@@ -206,26 +341,53 @@ async function loadPedidos() {
     }
     tbody.innerHTML = pedidos.map((o) => `
       <tr>
-        <td>#${o.id_orden}</td>
-        <td>${o.cliente}</td>
-        <td>${new Date(o.fecha).toLocaleString('es-CL')}</td>
+        <td>#${esc(o.id_orden)}</td>
+        <td>${esc(o.cliente)}<br><small style="color:var(--cream-dim);">${esc(o.cliente_email)}</small></td>
+        <td>${esc(formatFecha(o.fecha))}</td>
         <td>${formatCLP(o.total)}</td>
-        <td><span class="status-pill ${o.estado}">${o.estado}</span></td>
+        <td><span class="status-pill ${esc(o.estado)}">${esc(o.estado)}</span></td>
         <td>
-          <select data-estado="${o.id_orden}">
+          <select data-estado="${esc(o.id_orden)}" style="${ESTILO_INPUT}">
             ${['pendiente', 'pagado', 'enviado', 'cancelado'].map((s) => `<option value="${s}" ${s === o.estado ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </td>
-        <td class="row-actions"><button data-del-orden="${o.id_orden}">Eliminar</button></td>
+        <td class="row-actions">
+          <button data-detalle="${esc(o.id_orden)}">Detalle</button>
+          <button data-del-orden="${esc(o.id_orden)}">Eliminar</button>
+        </td>
       </tr>`).join('');
 
     tbody.querySelectorAll('[data-estado]').forEach((sel) => {
       sel.addEventListener('change', async () => {
         try {
           await apiSend('PUT', `/ordenes/${sel.dataset.estado}/estado`, { estado: sel.value });
+          avisar(`Pedido #${sel.dataset.estado} marcado como "${sel.value}".`);
           loadPedidos();
         } catch (err) {
-          alert(err.error || 'No se pudo actualizar el estado.');
+          manejarError(err, 'No se pudo actualizar el estado.');
+        }
+      });
+    });
+
+    tbody.querySelectorAll('[data-detalle]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const fila = btn.closest('tr');
+        const siguiente = fila.nextElementSibling;
+        if (siguiente && siguiente.classList.contains('detalle-fila')) {
+          siguiente.remove();
+          return;
+        }
+        try {
+          const orden = await apiGet(`/ordenes/${btn.dataset.detalle}`);
+          const tr = document.createElement('tr');
+          tr.className = 'detalle-fila';
+          const td = document.createElement('td');
+          td.colSpan = 7;
+          td.innerHTML = detallePedidoHTML(orden);
+          tr.appendChild(td);
+          fila.after(tr);
+        } catch (err) {
+          manejarError(err, 'No se pudo cargar el detalle del pedido.');
         }
       });
     });
@@ -236,20 +398,19 @@ async function loadPedidos() {
         if (!confirm(`¿Eliminar el pedido #${id}? Esto también libera cualquier producto que estuviera bloqueado por esta venta.`)) return;
         try {
           await apiSend('DELETE', `/ordenes/${id}`);
+          avisar(`Pedido #${id} eliminado.`);
           loadPedidos();
         } catch (err) {
-          alert(err.error || 'No se pudo eliminar el pedido.');
+          manejarError(err, 'No se pudo eliminar el pedido.');
         }
       });
     });
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="7">Error cargando pedidos. Revisa que el backend esté corriendo.</td></tr>';
+    if (err.sesionExpirada) manejarError(err);
   }
 }
 
 document.getElementById('refreshPedidos').addEventListener('click', loadPedidos);
 
-loadExpansionesAdmin();
-loadProductosAdmin();
-loadUsuariosAdmin();
-loadPedidos();
+iniciarAdmin();

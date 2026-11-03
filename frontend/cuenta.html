@@ -26,58 +26,80 @@
   </div>
 </header>
 
-<main class="shell" style="max-width: 720px;">
+<main class="shell" style="max-width: 860px;">
 
+  <!-- Sin sesión: crear cuenta o iniciar sesión -->
   <div id="loggedOutView">
     <div class="page-head">
       <h1>Mi cuenta</h1>
-      <p class="eyebrow-line">Crea una cuenta para que el checkout te reconozca automáticamente, o inicia sesión si ya tienes una.</p>
+      <p class="eyebrow-line">Crea una cuenta o inicia sesión para comprar y revisar el historial de tus pedidos.</p>
     </div>
 
-    <div class="checkout-layout" style="grid-template-columns: 1fr 1fr;">
+    <div id="avisoSesion" class="result-banner error" style="display:none;"></div>
+
+    <div class="auth-layout">
       <section class="panel">
         <h3>Crear cuenta</h3>
-        <form id="formRegistro">
+        <form id="formRegistro" novalidate>
           <div class="field" style="margin-bottom:12px;">
-            <label>Nombre completo</label>
-            <input name="nombre" required>
+            <label for="regNombre">Nombre completo</label>
+            <input id="regNombre" name="nombre" autocomplete="name" required minlength="2" maxlength="120">
           </div>
           <div class="field" style="margin-bottom:12px;">
-            <label>Email</label>
-            <input name="email" type="email" required>
+            <label for="regEmail">Email</label>
+            <input id="regEmail" name="email" type="email" autocomplete="email" required maxlength="160">
           </div>
           <div class="field" style="margin-bottom:12px;">
-            <label>Dirección de despacho (opcional)</label>
-            <input name="direccion_envio">
+            <label for="regPassword">Contraseña (mínimo 8 caracteres)</label>
+            <input id="regPassword" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="regDireccion">Dirección de despacho (opcional)</label>
+            <input id="regDireccion" name="direccion_envio" autocomplete="street-address" maxlength="220">
           </div>
           <button class="btn btn-primary btn-block" type="submit">Crear mi cuenta</button>
         </form>
-        <p id="registroMsg" class="notice" style="display:none;"></p>
+        <p id="registroMsg" class="notice" style="display:none;" role="alert"></p>
       </section>
 
       <section class="panel">
         <h3>Iniciar sesión</h3>
-        <p class="eyebrow-line" style="font-size:0.85rem;">Proyecto académico: la sesión se identifica solo por email, sin contraseña.</p>
-        <form id="formLogin">
+        <form id="formLogin" novalidate>
           <div class="field" style="margin-bottom:12px;">
-            <label>Email registrado</label>
-            <input name="email" type="email" required>
+            <label for="loginEmail">Email</label>
+            <input id="loginEmail" name="email" type="email" autocomplete="username" required maxlength="160">
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="loginPassword">Contraseña</label>
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="200">
           </div>
           <button class="btn btn-ghost on-dark btn-block" type="submit">Iniciar sesión</button>
         </form>
-        <p id="loginMsg" class="notice" style="display:none;"></p>
+        <p id="loginMsg" class="notice" style="display:none;" role="alert"></p>
       </section>
     </div>
   </div>
 
+  <!-- Con sesión: datos de la cuenta + Mis pedidos -->
   <div id="loggedInView" style="display:none;">
     <div class="page-head">
       <h1>Hola de nuevo 👋</h1>
     </div>
-    <section class="panel">
-      <h3 id="sessionNombre"></h3>
-      <p id="sessionEmail" style="color:var(--cream-dim);"></p>
-      <button class="btn btn-ghost on-dark" id="btnLogout">Cerrar sesión</button>
+    <section class="panel account-card">
+      <div>
+        <h3 id="sessionNombre"></h3>
+        <p id="sessionEmail" style="color:var(--cream-dim);"></p>
+        <p id="sessionRol" class="role-chip"></p>
+      </div>
+      <div class="account-actions">
+        <a class="btn btn-primary" id="linkAdmin" href="admin.html" style="display:none;">Panel de administración</a>
+        <button class="btn btn-ghost on-dark" id="btnLogout">Cerrar sesión</button>
+      </div>
+    </section>
+
+    <section class="orders-section">
+      <h2>Mis pedidos</h2>
+      <div id="misPedidos"></div>
     </section>
   </div>
 

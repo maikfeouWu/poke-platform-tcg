@@ -32,24 +32,24 @@
     <p class="eyebrow-line">Paso único · singles, sellados y accesorios se consolidan en un mismo envío.</p>
   </div>
 
-  <div id="resultBanner"></div>
+  <div id="resultBanner" aria-live="polite"></div>
 
   <div class="checkout-layout">
     <section class="panel" id="formPanel">
       <h3>Datos de despacho</h3>
+
+      <!-- Comprador: se toma de la sesión (el servidor lo identifica por el token) -->
+      <div id="compradorBox" class="buyer-box"></div>
+
       <div class="field-row">
         <div class="field">
-          <label for="clienteSelect">Cliente</label>
-          <select id="clienteSelect"></select>
+          <label for="telefono">Teléfono (opcional)</label>
+          <input id="telefono" placeholder="+56 9 0000 0000" maxlength="30" autocomplete="tel">
         </div>
         <div class="field">
-          <label for="telefono">Teléfono</label>
-          <input id="telefono" placeholder="+56 9 0000 0000">
+          <label for="direccion">Dirección</label>
+          <input id="direccion" placeholder="Calle, número, depto." maxlength="220" autocomplete="street-address">
         </div>
-      </div>
-      <div class="field">
-        <label for="direccion">Dirección</label>
-        <input id="direccion" placeholder="Calle, número, depto.">
       </div>
 
       <h3 style="margin-top:22px;">Método de envío</h3>
@@ -65,7 +65,7 @@
       </div>
 
       <button class="btn btn-primary btn-block" id="confirmarCompra">Confirmar y pagar</button>
-      <p class="notice">Este checkout simula la pasarela de pago (Webpay) descrita en el diagrama de secuencia: valida stock, autoriza el pago, descuenta inventario y confirma la orden en una sola transacción de base de datos.</p>
+      <p class="notice">Este checkout simula la pasarela de pago (Webpay) descrita en el diagrama de secuencia: el servidor valida el stock, autoriza el pago, descuenta el inventario con operaciones atómicas por producto (y lo devuelve si algo falla) y confirma la orden como un único documento. Los precios y el total los calcula siempre el servidor.</p>
     </section>
 
     <aside class="panel">

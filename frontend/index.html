@@ -29,19 +29,20 @@
 <main class="shell">
   <div class="page-head">
     <h1>Catálogo especializado</h1>
-    <p class="eyebrow-line">Singles, sellados y accesorios verificados por condición, rareza y expansión — sin sobreprecio de reventa.</p>
-  </div>
-
-  <div class="category-tabs" id="categoryTabs">
-    <button class="tab-btn is-active" data-tipo="single">Cartas sueltas</button>
-    <button class="tab-btn" data-tipo="sellado">Sellados</button>
-    <button class="tab-btn" data-tipo="accesorio">Accesorios</button>
   </div>
 
   <div class="catalog-layout">
     <aside class="filter-rail" id="filterRail">
-      <h3>Filtrar singles</h3>
-      <p class="filter-hint">Todos los filtros son opcionales — combina los que quieras.</p>
+      <div class="filter-head">
+        <h3>Filtrar singles</h3>
+        <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBody">Mostrar filtros</button>
+      </div>
+      <div class="category-tabs" id="categoryTabs" role="group" aria-label="Tipo de producto">
+        <button class="tab-btn is-active" data-tipo="single">Cartas sueltas</button>
+        <button class="tab-btn" data-tipo="sellado">Sellados</button>
+        <button class="tab-btn" data-tipo="accesorio">Accesorios</button>
+      </div>
+      <div class="filter-body" id="filterBody">
 
       <div class="filter-group" id="groupExpansion">
         <label class="group-label">Expansión</label>
@@ -103,6 +104,7 @@
       </div>
 
       <button class="btn btn-primary btn-block" id="applyFilters">Aplicar filtros</button>
+      </div>
     </aside>
 
     <section>

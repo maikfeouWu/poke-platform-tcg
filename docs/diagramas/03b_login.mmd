@@ -1,0 +1,26 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Visitante
+  participant F as Frontend<br/>cuenta.js
+  participant A as API REST<br/>auth.js
+  participant M as MongoDB<br/>usuarios
+
+  U->>F: Ingresa email y contraseña
+  F->>A: POST /api/auth/login<br/>{ email, password }
+  Note over A: Límite: 10 intentos fallidos<br/>por IP cada 15 min<br/>(un login correcto no cuenta)
+  A->>M: usuarios.findOne({ email })
+  M-->>A: usuario o null
+  Note over A: bcrypt.compare(password, hash)<br/>Si el email no existe compara con<br/>un hash falso: mismo tiempo
+  break Email inexistente o clave incorrecta
+    A-->>F: 401 CREDENCIALES_INVALIDAS<br/>(mensaje genérico)
+    F-->>U: "Credenciales inválidas"
+  end
+  Note over A: Firma un JWT (HS256)<br/>con { sub, rol }, vence en 2 h
+  A-->>F: 200 { token, usuario }
+  Note over F: setSession(): guarda token<br/>y usuario en localStorage
+  F-->>U: Vuelve a la página de origen<br/>o muestra "Hola, nombre"
+  opt Cierra sesión
+    U->>F: Cerrar sesión
+    Note over F: clearSession(): borra el token<br/>(el servidor no guarda sesiones)
+  end

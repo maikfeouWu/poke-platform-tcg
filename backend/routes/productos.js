@@ -1,260 +1,214 @@
-// routes/productos.js
-// - GET  /api/productos           -> Caso de Uso "Consultar Catálogo y Singles"
-//   Filtro obligatorio: tipo_producto (se elige con las pestañas de categoría)
-//   Filtros opcionales: id_expansion, rareza, idioma, condicion, acabado,
-//   precio_min/precio_max (para singles); idioma para sellados.
-// - GET  /api/productos/:id       -> detalle completo de un producto (ficha técnica)
-// - POST /api/productos           -> Mantenedor Productos: crear (incluye subtipo)
-// - PUT  /api/productos/:id       -> Mantenedor Productos: modificar (precio, stock,
-//   imagen, descripción, precio sugerido y campos propios del subtipo)
-// - DELETE /api/productos/:id     -> Mantenedor Productos: eliminar
+// routes/productos.js — Catálogo (público) y Mantenedor de Productos (administrador).
+//
+//   GET    /api/productos                    Caso de Uso "Consultar Catálogo y Singles"
+//   GET    /api/productos/expansiones/todas  Lista de expansiones (filtro opcional de set)
+//   GET    /api/productos/:id                Ficha completa de un producto
+//   POST   /api/productos                    [admin] crear (incluye atributos del subtipo)
+//   PUT    /api/productos/:id                [admin] modificar
+//   DELETE /api/productos/:id                [admin] eliminar (409 si tiene ventas)
+//
+// Todas las consultas a MongoDB reciben valores YA validados (strings/números
+// primitivos), por lo que no es posible inyectar operadores ($ne, $gt, ...).
 
 const express = require('express');
+const config = require('../config');
+const { col, siguienteId } = require('../db');
+const { ENUMS } = require('../schema');
+const { requireAuth, requireRol } = require('../middleware/auth');
+const { asyncHandler, notFound, badRequest, conflict } = require('../middleware/errores');
+const { nuevoValidador, idDeParametro, queryString, esVacio } = require('../utils/validar');
+const { productoDTO, expansionDTO, fechaISO } = require('../utils/modelos');
+
 const router = express.Router();
-const db = require('../db');
+const soloAdmin = [requireAuth, requireRol('administrador')];
 
-// GET /api/productos?tipo_producto=single&id_expansion=1&rareza=Ultra%20Rare...
-router.get('/', (req, res) => {
-  const {
-    tipo_producto,       // filtro obligatorio
-    id_expansion,        // filtro opcional (singles)
-    rareza,               // opcional
-    idioma,               // opcional (singles y sellados)
-    condicion,            // opcional
-    acabado,              // opcional
-    precio_min,           // opcional
-    precio_max,           // opcional
-  } = req.query;
+const cuerpo = (req) => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {});
 
-  if (!tipo_producto) {
-    return res.status(400).json({ error: 'El filtro "tipo_producto" es obligatorio.' });
+// ---------------------------------------------------------------------------
+// GET /api/productos?tipo_producto=single&id_expansion=1&rareza=EX&idioma=EN
+//     &condicion=NM&acabado=Foil&precio_min=1000&precio_max=90000&pagina=1&limite=50
+// Filtro obligatorio: tipo_producto. El resto es opcional.
+// ---------------------------------------------------------------------------
+router.get('/', asyncHandler(async (req, res) => {
+  const q = req.query;
+  const v = nuevoValidador();
+
+  const tipo = queryString(q, 'tipo_producto');
+  if (!tipo) throw badRequest('El filtro "tipo_producto" es obligatorio.');
+  v.enum('tipo_producto', tipo, ENUMS.tipo_producto);
+
+  const idExpansion = v.int('id_expansion', queryString(q, 'id_expansion'), { min: 1, opcional: true });
+  const rareza = v.str('rareza', queryString(q, 'rareza'), { max: 30, opcional: true });
+  const idioma = v.enum('idioma', queryString(q, 'idioma'), ENUMS.idioma, { opcional: true });
+  const condicion = v.enum('condicion', queryString(q, 'condicion'), ENUMS.condicion, { opcional: true });
+  const acabado = v.enum('acabado', queryString(q, 'acabado'), ENUMS.acabado, { opcional: true });
+  const precioMin = v.num('precio_min', queryString(q, 'precio_min'), { min: 0, opcional: true });
+  const precioMax = v.num('precio_max', queryString(q, 'precio_max'), { min: 0, opcional: true });
+  const pagina = v.int('pagina', queryString(q, 'pagina'), { min: 1, max: 100000, opcional: true, defecto: 1 });
+  const limite = v.int('limite', queryString(q, 'limite'), { min: 1, max: config.limites.paginaMax, opcional: true, defecto: config.limites.paginaDefecto });
+  v.ok();
+
+  const filtro = { tipo_producto: tipo };
+  if (tipo === 'single') {
+    if (idExpansion !== undefined) filtro['expansion.id_expansion'] = idExpansion;
+    if (rareza) filtro.rareza = rareza;
+    if (idioma) filtro.idioma = idioma;
+    if (condicion) filtro.condicion = condicion;
+    if (acabado) filtro.acabado = acabado;
+  } else if (tipo === 'sellado' && idioma) {
+    filtro.idioma = idioma;
+  }
+  if (precioMin !== undefined || precioMax !== undefined) {
+    filtro.precio_actual = {};
+    if (precioMin !== undefined) filtro.precio_actual.$gte = precioMin;
+    if (precioMax !== undefined) filtro.precio_actual.$lte = precioMax;
   }
 
-  if (tipo_producto === 'single') {
-    const clauses = ['p.tipo_producto = ?'];
-    const params = ['single'];
+  const productos = col('productos');
+  const [docs, total] = await Promise.all([
+    productos.find(filtro).sort({ precio_actual: 1, _id: 1 }).skip((pagina - 1) * limite).limit(limite).toArray(),
+    productos.countDocuments(filtro),
+  ]);
 
-    if (id_expansion) { clauses.push('cs.id_expansion = ?'); params.push(id_expansion); }
-    if (rareza)    { clauses.push('cs.rareza = ?');    params.push(rareza); }
-    if (idioma)    { clauses.push('cs.idioma = ?');    params.push(idioma); }
-    if (condicion) { clauses.push('cs.condicion = ?'); params.push(condicion); }
-    if (acabado)   { clauses.push('cs.acabado = ?');   params.push(acabado); }
-    if (precio_min) { clauses.push('p.precio_actual >= ?'); params.push(precio_min); }
-    if (precio_max) { clauses.push('p.precio_actual <= ?'); params.push(precio_max); }
+  res.set('X-Total-Count', String(total));
+  res.json(docs.map(productoDTO));
+}));
 
-    const sql = `
-      SELECT p.id_producto, p.nombre, p.precio_actual, p.cantidad_disponible, p.imagen_url,
-             p.descripcion, p.precio_sugerido,
-             cs.condicion, cs.rareza, cs.acabado, cs.idioma, e.nombre_set, e.id_expansion
-      FROM PRODUCTO p
-      JOIN CARTA_SINGLE cs ON cs.id_producto = p.id_producto
-      JOIN EXPANSION e ON e.id_expansion = cs.id_expansion
-      WHERE ${clauses.join(' AND ')}
-      ORDER BY p.precio_actual ASC
-    `;
-    const rows = db.prepare(sql).all(...params);
-    return res.json(rows);
+// Lista de expansiones (más recientes primero)
+router.get('/expansiones/todas', asyncHandler(async (req, res) => {
+  const docs = await col('expansiones').find({}).sort({ fecha_lanzamiento: -1 }).toArray();
+  res.json(docs.map(expansionDTO));
+}));
+
+// Ficha técnica (modal de especificaciones)
+router.get('/:id', asyncHandler(async (req, res) => {
+  const id = idDeParametro(req.params.id);
+  const doc = await col('productos').findOne({ _id: id });
+  if (!doc) throw notFound('Producto no encontrado.');
+  res.json(productoDTO(doc));
+}));
+
+// ---------------------------------------------------------------------------
+// Mantenedor Productos
+// ---------------------------------------------------------------------------
+
+async function buscarExpansion(id) {
+  const exp = await col('expansiones').findOne({ _id: id });
+  if (!exp) throw badRequest('La expansión indicada no existe.');
+  return { id_expansion: exp._id, nombre_set: exp.nombre_set };
+}
+
+router.post('/', ...soloAdmin, asyncHandler(async (req, res) => {
+  const b = cuerpo(req);
+  const v = nuevoValidador();
+
+  const doc = {
+    nombre: v.str('nombre', b.nombre, { max: 160 }),
+    precio_actual: v.num('precio_actual', b.precio_actual, { min: 1, max: 100000000 }),
+    cantidad_disponible: v.int('cantidad_disponible', b.cantidad_disponible, { min: 0, max: 100000, opcional: true, defecto: 0 }),
+    tipo_producto: v.enum('tipo_producto', b.tipo_producto, ENUMS.tipo_producto),
+    imagen_url: v.url('imagen_url', b.imagen_url),
+    descripcion: v.str('descripcion', b.descripcion, { max: 2000, opcional: true }),
+    // PUNTO DE INTEGRACIÓN CON COLLECTR: hoy el administrador escribe el precio sugerido a mano.
+    // Con una API key de Collectr, aquí se puede consultar su API por nombre y expansión para
+    // completarlo solo (ver "Integración con Collectr" en el README).
+    precio_sugerido: v.num('precio_sugerido', b.precio_sugerido, { min: 1, max: 100000000, opcional: true }),
+  };
+
+  let idExpansion;
+  if (doc.tipo_producto === 'single') {
+    doc.condicion = v.enum('condicion', b.condicion, ENUMS.condicion);
+    doc.rareza = v.str('rareza', b.rareza, { max: 30 });
+    doc.acabado = v.enum('acabado', b.acabado, ENUMS.acabado);
+    doc.idioma = v.enum('idioma', b.idioma, ENUMS.idioma, { opcional: true, defecto: 'EN' });
+    idExpansion = v.int('id_expansion', b.id_expansion, { min: 1 });
+  } else if (doc.tipo_producto === 'sellado') {
+    doc.tipo_caja = v.str('tipo_caja', b.tipo_caja, { max: 40 });
+    doc.idioma = v.enum('idioma', esVacio(b.idioma_sellado) ? b.idioma : b.idioma_sellado, ENUMS.idioma, { opcional: true, defecto: 'EN' });
+  } else if (doc.tipo_producto === 'accesorio') {
+    doc.tipo_accesorio = v.str('tipo_accesorio', b.tipo_accesorio, { max: 40, opcional: true }) || 'General';
+    doc.marca = v.str('marca', b.marca, { max: 60, opcional: true });
   }
+  v.ok();
 
-  // Sellados / accesorios
-  const clauses = ['p.tipo_producto = ?'];
-  const params = [tipo_producto];
-  if (precio_min) { clauses.push('p.precio_actual >= ?'); params.push(precio_min); }
-  if (precio_max) { clauses.push('p.precio_actual <= ?'); params.push(precio_max); }
+  if (idExpansion !== undefined) doc.expansion = await buscarExpansion(idExpansion);
+  doc._id = await siguienteId('productos');
+  await col('productos').insertOne(doc);
 
-  let extraSelect = '';
-  let extraJoin = '';
-  if (tipo_producto === 'sellado') {
-    extraSelect = ', ps.tipo_caja, ps.idioma';
-    extraJoin = 'JOIN PRODUCTO_SELLADO ps ON ps.id_producto = p.id_producto';
-    if (idioma) { clauses.push('ps.idioma = ?'); params.push(idioma); }
-  } else if (tipo_producto === 'accesorio') {
-    extraSelect = ', a.tipo AS tipo_accesorio, a.marca';
-    extraJoin = 'JOIN ACCESORIO a ON a.id_producto = p.id_producto';
+  res.status(201).json({ id_producto: doc._id });
+}));
+
+// PUT: actualización parcial. Solo se modifican los campos presentes en el cuerpo.
+//  - Campos obligatorios (nombre, precio, stock, ...): null / "" = "no cambiar".
+//  - Campos opcionales (imagen_url, descripcion, precio_sugerido, marca): null / "" = borrar el valor.
+router.put('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
+  const id = idDeParametro(req.params.id);
+  const b = cuerpo(req);
+  const existente = await col('productos').findOne({ _id: id });
+  if (!existente) throw notFound('Producto no encontrado.');
+
+  const v = nuevoValidador();
+  const set = {};
+  const unset = {};
+  const presente = (k) => Object.prototype.hasOwnProperty.call(b, k);
+
+  const obligatorio = (campo, valor) => { if (valor !== undefined) set[campo] = valor; };
+  const opcional = (campo, valor) => { if (!presente(campo)) return; if (valor === undefined) unset[campo] = ''; else set[campo] = valor; };
+
+  if (!esVacio(b.nombre)) obligatorio('nombre', v.str('nombre', b.nombre, { max: 160 }));
+  if (!esVacio(b.precio_actual)) obligatorio('precio_actual', v.num('precio_actual', b.precio_actual, { min: 1, max: 100000000 }));
+  if (!esVacio(b.cantidad_disponible)) obligatorio('cantidad_disponible', v.int('cantidad_disponible', b.cantidad_disponible, { min: 0, max: 100000 }));
+  opcional('imagen_url', v.url('imagen_url', b.imagen_url));
+  opcional('descripcion', v.str('descripcion', b.descripcion, { max: 2000, opcional: true }));
+  // (Mismo punto de integración con Collectr que en el POST de arriba.)
+  opcional('precio_sugerido', v.num('precio_sugerido', b.precio_sugerido, { min: 1, max: 100000000, opcional: true }));
+
+  let idExpansion;
+  if (existente.tipo_producto === 'single') {
+    if (!esVacio(b.condicion)) obligatorio('condicion', v.enum('condicion', b.condicion, ENUMS.condicion));
+    if (!esVacio(b.rareza)) obligatorio('rareza', v.str('rareza', b.rareza, { max: 30 }));
+    if (!esVacio(b.acabado)) obligatorio('acabado', v.enum('acabado', b.acabado, ENUMS.acabado));
+    if (!esVacio(b.idioma)) obligatorio('idioma', v.enum('idioma', b.idioma, ENUMS.idioma));
+    if (!esVacio(b.id_expansion)) idExpansion = v.int('id_expansion', b.id_expansion, { min: 1 });
+  } else if (existente.tipo_producto === 'sellado') {
+    if (!esVacio(b.tipo_caja)) obligatorio('tipo_caja', v.str('tipo_caja', b.tipo_caja, { max: 40 }));
+    const idioma = esVacio(b.idioma_sellado) ? b.idioma : b.idioma_sellado;
+    if (!esVacio(idioma)) obligatorio('idioma', v.enum('idioma', idioma, ENUMS.idioma));
+  } else {
+    if (!esVacio(b.tipo_accesorio)) obligatorio('tipo_accesorio', v.str('tipo_accesorio', b.tipo_accesorio, { max: 40 }));
+    opcional('marca', v.str('marca', b.marca, { max: 60, opcional: true }));
   }
+  v.ok();
 
-  const sql = `
-    SELECT p.id_producto, p.nombre, p.precio_actual, p.cantidad_disponible, p.imagen_url,
-           p.descripcion, p.precio_sugerido ${extraSelect}
-    FROM PRODUCTO p
-    ${extraJoin}
-    WHERE ${clauses.join(' AND ')}
-    ORDER BY p.precio_actual ASC
-  `;
-  const rows = db.prepare(sql).all(...params);
-  res.json(rows);
-});
+  if (idExpansion !== undefined) set.expansion = await buscarExpansion(idExpansion);
 
-// Listado de expansiones (para el filtro opcional de set)
-router.get('/expansiones/todas', (req, res) => {
-  const rows = db.prepare('SELECT id_expansion, nombre_set, fecha_lanzamiento FROM EXPANSION ORDER BY fecha_lanzamiento DESC').all();
-  res.json(rows);
-});
-
-// Detalle completo (ficha técnica / modal de especificaciones)
-router.get('/:id', (req, res) => {
-  const producto = db.prepare('SELECT * FROM PRODUCTO WHERE id_producto = ?').get(req.params.id);
-  if (!producto) return res.status(404).json({ error: 'Producto no encontrado.' });
-
-  let detalle = null;
-  if (producto.tipo_producto === 'single') {
-    detalle = db.prepare(`
-      SELECT cs.condicion, cs.rareza, cs.acabado, cs.idioma, e.nombre_set, e.id_expansion
-      FROM CARTA_SINGLE cs JOIN EXPANSION e ON e.id_expansion = cs.id_expansion
-      WHERE cs.id_producto = ?
-    `).get(req.params.id);
-  } else if (producto.tipo_producto === 'sellado') {
-    detalle = db.prepare('SELECT tipo_caja, idioma FROM PRODUCTO_SELLADO WHERE id_producto = ?').get(req.params.id);
-  } else if (producto.tipo_producto === 'accesorio') {
-    detalle = db.prepare('SELECT tipo AS tipo_accesorio, marca FROM ACCESORIO WHERE id_producto = ?').get(req.params.id);
+  const update = {};
+  if (Object.keys(set).length) update.$set = set;
+  if (Object.keys(unset).length) update.$unset = unset;
+  if (Object.keys(update).length) {
+    const r = await col('productos').updateOne({ _id: id }, update);
+    if (r.matchedCount === 0) throw notFound('Producto no encontrado.');
   }
+  res.json({ ok: true });
+}));
 
-  res.json({ ...producto, ...detalle });
-});
-
-// --- Mantenedor Productos (CRUD) --------------------------------------
-
-router.post('/', (req, res) => {
-  const {
-    nombre, precio_actual, cantidad_disponible, tipo_producto, imagen_url,
-    descripcion, precio_sugerido,
-    // subtipo single
-    condicion, rareza, acabado, idioma, id_expansion,
-    // subtipo sellado
-    tipo_caja, idioma_sellado,
-    // subtipo accesorio
-    tipo_accesorio, marca,
-  } = req.body;
-
-  if (!nombre || !precio_actual || !tipo_producto) {
-    return res.status(400).json({ error: 'nombre, precio_actual y tipo_producto son obligatorios.' });
-  }
-
-  const crear = db.transaction(() => {
-    const info = db.prepare(`
-      INSERT INTO PRODUCTO (nombre, precio_actual, cantidad_disponible, tipo_producto, imagen_url, descripcion, precio_sugerido)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(nombre, precio_actual, cantidad_disponible || 0, tipo_producto, imagen_url || null, descripcion || null, precio_sugerido || null);
-
-    const idProducto = info.lastInsertRowid;
-
-    if (tipo_producto === 'single') {
-      if (!condicion || !rareza || !acabado || !id_expansion) {
-        throw { code: 'FALTAN_CAMPOS', mensaje: 'Para singles: condición, rareza, acabado e id_expansion son obligatorios.' };
-      }
-      db.prepare(`
-        INSERT INTO CARTA_SINGLE (id_producto, condicion, rareza, acabado, idioma, id_expansion)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(idProducto, condicion, rareza, acabado, idioma || 'EN', id_expansion);
-    } else if (tipo_producto === 'sellado') {
-      if (!tipo_caja) throw { code: 'FALTAN_CAMPOS', mensaje: 'Para sellados: tipo_caja es obligatorio.' };
-      db.prepare(`
-        INSERT INTO PRODUCTO_SELLADO (id_producto, tipo_caja, idioma)
-        VALUES (?, ?, ?)
-      `).run(idProducto, tipo_caja, idioma_sellado || idioma || 'EN');
-    } else if (tipo_producto === 'accesorio') {
-      db.prepare(`
-        INSERT INTO ACCESORIO (id_producto, tipo, marca)
-        VALUES (?, ?, ?)
-      `).run(idProducto, tipo_accesorio || 'General', marca || null);
-    }
-
-    return idProducto;
-  });
-
-  try {
-    const idProducto = crear();
-    res.status(201).json({ id_producto: idProducto });
-  } catch (err) {
-    if (err.code === 'FALTAN_CAMPOS') return res.status(400).json({ error: err.mensaje });
-    console.error(err);
-    res.status(500).json({ error: 'No se pudo crear el producto.' });
-  }
-});
-
-router.put('/:id', (req, res) => {
-  const {
-    nombre, precio_actual, cantidad_disponible, imagen_url, descripcion, precio_sugerido,
-    condicion, rareza, acabado, idioma, id_expansion,
-    tipo_caja, idioma_sellado,
-    tipo_accesorio, marca,
-  } = req.body;
-
-  const producto = db.prepare('SELECT tipo_producto FROM PRODUCTO WHERE id_producto = ?').get(req.params.id);
-  if (!producto) return res.status(404).json({ error: 'Producto no encontrado.' });
-
-  const actualizar = db.transaction(() => {
-    db.prepare(`
-      UPDATE PRODUCTO
-      SET nombre = COALESCE(?, nombre),
-          precio_actual = COALESCE(?, precio_actual),
-          cantidad_disponible = COALESCE(?, cantidad_disponible),
-          imagen_url = COALESCE(?, imagen_url),
-          descripcion = COALESCE(?, descripcion),
-          precio_sugerido = COALESCE(?, precio_sugerido)
-      WHERE id_producto = ?
-    `).run(nombre, precio_actual, cantidad_disponible, imagen_url, descripcion, precio_sugerido, req.params.id);
-
-    if (producto.tipo_producto === 'single' && (condicion || rareza || acabado || idioma || id_expansion)) {
-      db.prepare(`
-        UPDATE CARTA_SINGLE
-        SET condicion = COALESCE(?, condicion),
-            rareza = COALESCE(?, rareza),
-            acabado = COALESCE(?, acabado),
-            idioma = COALESCE(?, idioma),
-            id_expansion = COALESCE(?, id_expansion)
-        WHERE id_producto = ?
-      `).run(condicion, rareza, acabado, idioma, id_expansion, req.params.id);
-    }
-    if (producto.tipo_producto === 'sellado' && (tipo_caja || idioma_sellado || idioma)) {
-      db.prepare(`
-        UPDATE PRODUCTO_SELLADO
-        SET tipo_caja = COALESCE(?, tipo_caja),
-            idioma = COALESCE(?, idioma)
-        WHERE id_producto = ?
-      `).run(tipo_caja, idioma_sellado || idioma, req.params.id);
-    }
-    if (producto.tipo_producto === 'accesorio' && (tipo_accesorio || marca)) {
-      db.prepare(`
-        UPDATE ACCESORIO
-        SET tipo = COALESCE(?, tipo),
-            marca = COALESCE(?, marca)
-        WHERE id_producto = ?
-      `).run(tipo_accesorio, marca, req.params.id);
-    }
-  });
-
-  try {
-    actualizar();
-    res.json({ ok: true });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'No se pudo actualizar el producto.' });
-  }
-});
-
-router.delete('/:id', (req, res) => {
-  try {
-    const info = db.prepare('DELETE FROM PRODUCTO WHERE id_producto = ?').run(req.params.id);
-    if (info.changes === 0) return res.status(404).json({ error: 'Producto no encontrado.' });
-    res.json({ ok: true });
-  } catch (err) {
-    // ON DELETE RESTRICT: no se puede borrar un producto con ventas asociadas.
-    // Se buscan esos pedidos para decirle al usuario exactamente cuáles son,
-    // en vez de solo avisar que "tiene ventas" sin más detalle.
-    const pedidos = db.prepare(`
-      SELECT d.id_orden, o.estado, o.fecha
-      FROM DETALLE_ORDEN d
-      JOIN ORDEN_COMPRA o ON o.id_orden = d.id_orden
-      WHERE d.id_producto = ?
-      ORDER BY o.fecha DESC
-    `).all(req.params.id);
-
-    res.status(409).json({
-      error: 'No es posible eliminar: el producto tiene ventas asociadas.',
-      pedidos, // [{ id_orden, estado, fecha }, ...] — para mostrar cuáles son
+// DELETE: equivale a ON DELETE RESTRICT de la Etapa 1. MongoDB no tiene claves
+// foráneas, así que la integridad se comprueba en la aplicación: si el producto
+// aparece en algún pedido, no se elimina y se informa cuáles pedidos son.
+router.delete('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
+  const id = idDeParametro(req.params.id);
+  const pedidos = await col('ordenes')
+    .find({ 'items.id_producto': id }, { projection: { estado: 1, fecha: 1 } })
+    .sort({ fecha: -1 })
+    .toArray();
+  if (pedidos.length) {
+    throw conflict('No es posible eliminar: el producto tiene ventas asociadas.', 'PRODUCTO_CON_VENTAS', {
+      pedidos: pedidos.map((o) => ({ id_orden: o._id, estado: o.estado, fecha: fechaISO(o.fecha) })),
     });
   }
-});
+  const r = await col('productos').deleteOne({ _id: id });
+  if (r.deletedCount === 0) throw notFound('Producto no encontrado.');
+  res.json({ ok: true });
+}));
 
 module.exports = router;

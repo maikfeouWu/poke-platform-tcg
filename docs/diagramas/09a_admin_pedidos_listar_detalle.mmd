@@ -1,0 +1,31 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Administrador
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>ordenes.js
+  participant M as MongoDB<br/>ordenes
+
+  Note over A: requireAuth en todas las rutas.<br/>El listado exige rol administrador.<br/>El detalle también lo ve el dueño
+
+  Note over U,M: A) Listar pedidos
+  F->>A: GET /api/ordenes<br/>+ Bearer token
+  Note over A: requireRol("administrador")
+  A->>M: ordenes.find({},<br/>{ projection: { items: 0 } })<br/>.sort({ fecha: -1 })
+  M-->>A: pedidos sin items
+  A-->>F: 200 [pedidos]
+  F-->>U: Tabla: cliente, fecha,<br/>total y estado
+
+  Note over U,M: B) Ver el detalle de un pedido
+  U->>F: Pulsa "Detalle"
+  F->>A: GET /api/ordenes/:id<br/>+ Bearer token
+  A->>M: ordenes.findOne({ _id })
+  M-->>A: orden o null
+  break No existe
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  break No es administrador<br/>ni dueño de la orden
+    A-->>F: 403 SIN_PERMISO
+  end
+  A-->>F: 200 orden con items,<br/>subtotal, envío y pago
+  F-->>U: Fila desplegable<br/>con el detalle

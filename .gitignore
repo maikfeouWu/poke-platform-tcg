@@ -1,6 +1,12 @@
 node_modules/
-backend/data/*.db
-backend/data/*.db-journal
 .DS_Store
 *.log
+
+# Variables de entorno y secretos (la plantilla .env.example sí se versiona)
 .env
+.env.*
+!.env.example
+
+# Etapa 1 (SQLite): la base local ya no se usa; se ignora por si queda una copia
+backend/data/*.db
+backend/data/*.db-journal

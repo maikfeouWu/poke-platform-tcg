@@ -1,8 +1,12 @@
 // catalogo.js — Caso de Uso "Consultar Catálogo y Singles"
+//
+// Todo texto que viene de la API se pasa por esc() antes de usar innerHTML
+// (los nombres y descripciones los edita un administrador: sin escapar serían
+// un vector de XSS almacenado).
 
 let currentTipo = 'single';
 let chipState = { rareza: '', idioma: '', expansion: '' };
-let lastProductos = [];
+let numeroBusqueda = 0; // descarta respuestas atrasadas si el usuario filtra rápido
 
 const grid = document.getElementById('cardGrid');
 const resultsCount = document.getElementById('resultsCount');
@@ -21,7 +25,7 @@ async function loadExpansiones() {
       const chip = document.createElement('button');
       chip.className = 'chip';
       chip.dataset.value = e.id_expansion;
-      chip.textContent = e.nombre_set;
+      chip.textContent = e.nombre_set; // textContent: no interpreta HTML
       container.appendChild(chip);
     });
     setupChips('chipsExpansion', 'expansion');
@@ -52,23 +56,21 @@ function cardTemplate(p) {
   if (p.tipo_accesorio) metaBits.push(`${p.tipo_accesorio}${p.marca ? ' · ' + p.marca : ''}`);
 
   return `
-    <article class="tcg-card ${isRare ? 'is-rare' : ''}" data-open="${p.id_producto}">
+    <article class="tcg-card ${isRare ? 'is-rare' : ''}" data-open="${esc(p.id_producto)}">
       <div class="tcg-card-art">
-        ${p.rareza ? `<span class="rarity-badge">${p.rareza}</span>` : ''}
-        ${p.condicion ? `<span class="condition-badge">${p.condicion}</span>` : ''}
-        ${p.imagen_url
-          ? `<img src="${p.imagen_url}" alt="${p.nombre}" loading="lazy" onerror="this.remove(); this.parentElement.querySelector('.placeholder-glyph').style.display='block';">`
-          : ''}
+        ${p.rareza ? `<span class="rarity-badge">${esc(p.rareza)}</span>` : ''}
+        ${p.condicion ? `<span class="condition-badge">${esc(p.condicion)}</span>` : ''}
+        ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" loading="lazy" data-fallback>` : ''}
         <span class="placeholder-glyph" style="${p.imagen_url ? 'display:none;' : ''}">⬡</span>
       </div>
       <div class="tcg-card-body">
-        <span class="card-set">${metaBits.join(' · ') || 'Moka Tcg'}</span>
-        <span class="card-name">${p.nombre}</span>
-        <span class="card-meta">${p.acabado ? p.acabado + ' · ' : ''}${p.idioma || ''}</span>
+        <span class="card-set">${esc(metaBits.join(' · ') || 'Moka Tcg')}</span>
+        <span class="card-name">${esc(p.nombre)}</span>
+        <span class="card-meta">${p.acabado ? esc(p.acabado) + ' · ' : ''}${esc(p.idioma || '')}</span>
         ${sinStock ? '<span class="stock-flag">Sin stock disponible</span>' : ''}
         <div class="card-footer-row">
           <span class="card-price">${formatCLP(p.precio_actual)}</span>
-          <button class="add-btn" data-add="${p.id_producto}" ${sinStock ? 'disabled' : ''} title="Añadir al carrito">+</button>
+          <button class="add-btn" data-add="${esc(p.id_producto)}" ${sinStock ? 'disabled' : ''} title="Añadir al carrito">+</button>
         </div>
       </div>
     </article>
@@ -94,18 +96,20 @@ async function loadProductos() {
   if (min) params.set('precio_min', min);
   if (max) params.set('precio_max', max);
 
+  const miBusqueda = ++numeroBusqueda;
   resultsCount.textContent = 'Buscando…';
   try {
     const productos = await apiGet(`/productos?${params.toString()}`);
+    if (miBusqueda !== numeroBusqueda) return; // llegó una respuesta más nueva
     renderGrid(productos);
   } catch (err) {
-    grid.innerHTML = `<div class="empty-state">No fue posible cargar el catálogo. ¿Está el backend corriendo? (${err.error || 'error'})</div>`;
+    if (miBusqueda !== numeroBusqueda) return;
+    grid.innerHTML = `<div class="empty-state">No fue posible cargar el catálogo. ${esc(err.error || 'Error de conexión.')}</div>`;
     resultsCount.textContent = '';
   }
 }
 
 function renderGrid(productos) {
-  lastProductos = productos;
   if (!productos.length) {
     grid.innerHTML = '<div class="empty-state">Sin resultados para estos filtros. Prueba otra combinación.</div>';
     resultsCount.textContent = '0 resultados';
@@ -113,6 +117,7 @@ function renderGrid(productos) {
   }
   resultsCount.textContent = `${productos.length} resultado${productos.length === 1 ? '' : 's'}`;
   grid.innerHTML = productos.map(cardTemplate).join('');
+  enlazarFallbackImagenes(grid);
 
   grid.querySelectorAll('[data-add]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -145,12 +150,15 @@ function setCategory(tipo) {
 // --- Modal de especificaciones -------------------------------------------
 const modalOverlay = document.getElementById('productModal');
 const modalContent = document.getElementById('modalContent');
+let numeroFicha = 0;
 
 async function openProductModal(id) {
+  const miFicha = ++numeroFicha;
   modalContent.innerHTML = '<p>Cargando ficha del producto…</p>';
   modalOverlay.style.display = 'flex';
   try {
-    const p = await apiGet(`/productos/${id}`);
+    const p = await apiGet(`/productos/${encodeURIComponent(id)}`);
+    if (miFicha !== numeroFicha) return;
     const specs = [];
     if (p.nombre_set) specs.push(['Expansión', p.nombre_set]);
     if (p.rareza) specs.push(['Rareza', p.rareza]);
@@ -166,37 +174,43 @@ async function openProductModal(id) {
     modalContent.innerHTML = `
       <div class="modal-grid">
         <div class="modal-art">
-          ${p.imagen_url ? `<img src="${p.imagen_url}" alt="${p.nombre}">` : '<span class="placeholder-glyph">⬡</span>'}
+          ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
         </div>
         <div>
-          <h2>${p.nombre}</h2>
+          <h2>${esc(p.nombre)}</h2>
           <p class="card-price" style="font-size:1.4rem; margin-bottom:14px;">${formatCLP(p.precio_actual)}</p>
           <table class="spec-table">
-            ${specs.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}
+            ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
           </table>
-          ${p.descripcion ? `<p style="margin-top:16px;">${p.descripcion}</p>` : ''}
+          ${p.descripcion ? `<p style="margin-top:16px;">${esc(p.descripcion)}</p>` : ''}
           <button class="btn btn-primary btn-block" id="modalAddToCart" ${p.cantidad_disponible <= 0 ? 'disabled' : ''}>
             ${p.cantidad_disponible <= 0 ? 'Sin stock disponible' : 'Añadir al carrito'}
           </button>
         </div>
       </div>
     `;
+    enlazarFallbackImagenes(modalContent);
     document.getElementById('modalAddToCart')?.addEventListener('click', () => {
       addToCart({ ...p, tipo_producto: p.tipo_producto });
       closeModal();
     });
   } catch (err) {
-    modalContent.innerHTML = `<p>No se pudo cargar la ficha del producto.</p>`;
+    if (miFicha !== numeroFicha) return;
+    modalContent.innerHTML = `<p>No se pudo cargar la ficha del producto. ${esc(err.error || '')}</p>`;
   }
 }
 
 function closeModal() {
+  numeroFicha++; // invalida cualquier ficha que aún esté cargando
   modalOverlay.style.display = 'none';
 }
 
 document.getElementById('modalClose').addEventListener('click', closeModal);
 modalOverlay.addEventListener('click', (e) => {
   if (e.target === modalOverlay) closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && modalOverlay.style.display !== 'none') closeModal();
 });
 
 document.getElementById('categoryTabs').addEventListener('click', (e) => {
@@ -205,6 +219,26 @@ document.getElementById('categoryTabs').addEventListener('click', (e) => {
 });
 
 document.getElementById('applyFilters').addEventListener('click', loadProductos);
+
+// En pantallas angostas el panel de filtros empezaría ocupando todo el alto de la
+// pantalla y empujaría los productos fuera de la vista: por eso aparece plegado y
+// se abre con un botón. En pantallas anchas el botón no se muestra (CSS).
+const filterToggle = document.getElementById('filterToggle');
+const pantallaAngosta = window.matchMedia('(max-width: 880px)');
+function plegarFiltros(plegar) {
+  filterRail.classList.toggle('is-open', !plegar);
+  filterToggle.setAttribute('aria-expanded', String(!plegar));
+  filterToggle.textContent = plegar ? 'Mostrar filtros' : 'Ocultar filtros';
+}
+filterToggle.addEventListener('click', () => plegarFiltros(filterRail.classList.contains('is-open')));
+document.getElementById('applyFilters').addEventListener('click', () => {
+  if (pantallaAngosta.matches) {
+    plegarFiltros(true);
+    document.querySelector('.results-meta').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
+document.getElementById('filterCondicion').addEventListener('change', loadProductos);
+document.getElementById('filterAcabado').addEventListener('change', loadProductos);
 
 setupChips('chipsRareza', 'rareza');
 setupChips('chipsIdioma', 'idioma');

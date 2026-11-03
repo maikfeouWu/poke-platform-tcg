@@ -1,0 +1,34 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Administrador
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>ordenes.js
+  participant M as MongoDB<br/>ordenes
+
+  Note over A: Ambas rutas exigen<br/>requireAuth + requireRol("administrador")
+
+  Note over U,M: C) Cambiar el estado
+  U->>F: Elige pendiente, pagado,<br/>enviado o cancelado
+  F->>A: PUT /api/ordenes/:id/estado<br/>+ Bearer token { estado }
+  break Estado fuera de la lista
+    A-->>F: 400 DATOS_INVALIDOS
+  end
+  A->>M: ordenes.updateOne({ _id },<br/>{ $set: { estado } })
+  M-->>A: matchedCount
+  break No existe (matchedCount = 0)
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  A-->>F: 200 { ok: true }
+  F-->>U: "Pedido marcado como..."<br/>y recarga la tabla
+
+  Note over U,M: D) Eliminar un pedido
+  U->>F: Pulsa "Eliminar"<br/>y confirma
+  F->>A: DELETE /api/ordenes/:id<br/>+ Bearer token
+  A->>M: ordenes.deleteOne({ _id })
+  break No existe (deletedCount = 0)
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  Note over M: Los items van embebidos:<br/>se eliminan junto con la orden<br/>(equivale al ON DELETE CASCADE<br/>de DETALLE_ORDEN)
+  A-->>F: 200 { ok: true }
+  F-->>U: "Pedido eliminado"<br/>(libera los productos<br/>que bloqueaba)

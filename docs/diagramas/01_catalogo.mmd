@@ -1,0 +1,32 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Visitante o cliente
+  participant F as Frontend<br/>catalogo.js
+  participant A as API REST<br/>productos.js
+  participant M as MongoDB
+
+  U->>F: Abre el catálogo
+  F->>A: GET /api/productos/<br/>expansiones/todas
+  A->>M: expansiones.find()<br/>.sort({ fecha_lanzamiento: -1 })
+  M-->>A: expansiones
+  A-->>F: 200 [expansiones]
+  Note over F: Muestra los chips<br/>de expansión
+
+  loop Al abrir y cada vez que cambia<br/>la categoría o un filtro
+    U->>F: Elige categoría y filtros
+    F->>A: GET /api/productos<br/>?tipo_producto=single<br/>&id_expansion=2&rareza=EX
+    Note over A: Valida cada parámetro: solo texto<br/>o números, nunca objetos<br/>(bloquea ?rareza[$ne]=x)
+    break Parámetro inválido
+      A-->>F: 400 DATOS_INVALIDOS
+    end
+    par Datos
+      A->>M: productos.find(filtro)<br/>.sort({ precio_actual: 1 })
+    and Total
+      A->>M: productos.countDocuments(filtro)
+    end
+    M-->>A: documentos y total
+    A-->>F: 200 [productos]<br/>+ cabecera X-Total-Count
+    Note over F: Escapa todo texto con<br/>esc() (anti XSS)
+    F-->>U: Tarjetas con precio,<br/>rareza y stock
+  end

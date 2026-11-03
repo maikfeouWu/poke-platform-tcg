@@ -1,35 +1,38 @@
 // checkout.js — Caso de Uso "Procesar Compra y Checkout"
+//
+// Requiere sesión iniciada: el servidor identifica al comprador por el token JWT
+// (no por un campo del formulario) y recalcula los precios desde la base de datos.
 
-const SHIPPING_COST = { estandar: 4990, retiro: 0 };
+const SHIPPING_COST = { estandar: 4990, retiro: 0 }; // solo para mostrar; el servidor recalcula
 let metodoEnvio = 'estandar';
 
 const categoryLabel = { single: 'Singles', sellado: 'Sellados', accesorio: 'Accesorios' };
+const banner = document.getElementById('resultBanner');
+const botonPagar = document.getElementById('confirmarCompra');
 
-async function loadClientes() {
-  const select = document.getElementById('clienteSelect');
+// --- Comprador (desde la sesión) ---------------------------------------------
+function renderComprador() {
   const session = getSession();
-  try {
-    const usuarios = await apiGet('/usuarios');
-    const clientes = usuarios.filter((u) => u.rol === 'cliente');
-    (clientes.length ? clientes : usuarios).forEach((u) => {
-      const opt = document.createElement('option');
-      opt.value = u.id_usuario;
-      opt.textContent = `${u.nombre} (${u.email})`;
-      select.appendChild(opt);
-    });
-    if (session) {
-      select.value = session.id_usuario;
-      const notice = document.createElement('p');
-      notice.className = 'notice';
-      notice.style.marginTop = '6px';
-      notice.textContent = `Comprando como ${session.nombre}. ¿No eres tú? Ve a "Mi cuenta" para cambiar de sesión.`;
-      select.closest('.field').appendChild(notice);
-    }
-  } catch (err) {
-    console.error(err);
+  const box = document.getElementById('compradorBox');
+  const direccion = document.getElementById('direccion');
+
+  if (!session) {
+    box.innerHTML = `<p class="notice" style="margin:0 0 14px;">Para pagar necesitas una cuenta. <a href="cuenta.html?volver=checkout.html" style="color:var(--teal);">Inicia sesión o regístrate</a>: tu carrito se conserva.</p>`;
+    botonPagar.textContent = 'Inicia sesión para pagar';
+    return;
   }
+  box.innerHTML = `
+    <div class="buyer-card">
+      <small>Comprando como</small>
+      <strong>${esc(session.nombre)}</strong>
+      <span>${esc(session.email)}</span>
+      <a href="cuenta.html" style="color:var(--teal); font-size:0.78rem;">¿No eres tú? Cambia de cuenta</a>
+    </div>`;
+  if (!direccion.value && session.direccion_envio) direccion.value = session.direccion_envio;
+  botonPagar.textContent = 'Confirmar y pagar';
 }
 
+// --- Carrito -------------------------------------------------------------------
 function renderCart() {
   const cart = getCart();
   const container = document.getElementById('cartItems');
@@ -50,7 +53,7 @@ function renderCart() {
   let html = '';
   let subtotal = 0;
   Object.entries(groups).forEach(([tipo, items]) => {
-    html += `<div class="order-group-label">${categoryLabel[tipo] || tipo}</div>`;
+    html += `<div class="order-group-label">${esc(categoryLabel[tipo] || tipo)}</div>`;
     items.forEach((item) => {
       const lineTotal = item.precio_actual * item.cantidad;
       subtotal += lineTotal;
@@ -58,12 +61,12 @@ function renderCart() {
         <div class="order-line">
           <div class="order-line-thumb">
             ${item.imagen_url
-              ? `<img src="${item.imagen_url}" alt="${item.nombre}">`
+              ? `<img src="${esc(item.imagen_url)}" alt="${esc(item.nombre)}" data-fallback>`
               : '<span class="placeholder-glyph" style="font-size:1.1rem;">⬡</span>'}
           </div>
           <div style="flex:1;">
-            <div>${item.nombre}</div>
-            <small>Cant. <input type="number" min="1" value="${item.cantidad}" data-qty="${item.id_producto}" style="width:48px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;"> · <a href="#" data-remove="${item.id_producto}" style="color:var(--rare-red);">quitar</a></small>
+            <div>${esc(item.nombre)}</div>
+            <small>Cant. <input type="number" min="1" max="99" value="${esc(item.cantidad)}" data-qty="${esc(item.id_producto)}" style="width:56px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;"> · <a href="#" data-remove="${esc(item.id_producto)}" style="color:var(--danger-text);">quitar</a></small>
           </div>
           <span>${formatCLP(lineTotal)}</span>
         </div>`;
@@ -71,11 +74,12 @@ function renderCart() {
   });
 
   container.innerHTML = html;
+  enlazarFallbackImagenes(container);
   updateTotals(subtotal);
 
   container.querySelectorAll('[data-qty]').forEach((input) => {
     input.addEventListener('change', () => {
-      updateCartQty(Number(input.dataset.qty), Number(input.value));
+      updateCartQty(Number(input.dataset.qty), Math.trunc(Number(input.value)));
       renderCart();
     });
   });
@@ -104,40 +108,66 @@ document.getElementById('shipOptions').addEventListener('click', (e) => {
   renderCart();
 });
 
-document.getElementById('confirmarCompra').addEventListener('click', async () => {
-  const banner = document.getElementById('resultBanner');
+// El aviso queda arriba de la página y el botón de pago abajo: en un celular el
+// resultado quedaría fuera de la vista, así que se lleva el aviso a la pantalla.
+function anunciar(html) {
+  banner.innerHTML = html;
+  banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function mostrarError(titulo, mensaje, extraHTML = '') {
+  anunciar(`<div class="result-banner error"><h3>${esc(titulo)}</h3><p>${esc(mensaje)}</p>${extraHTML}</div>`);
+}
+
+// --- Confirmar compra ------------------------------------------------------------
+botonPagar.addEventListener('click', async () => {
   const cart = getCart();
-  const idUsuario = document.getElementById('clienteSelect').value;
+  const session = getSession();
 
+  if (!session) {
+    location.href = 'cuenta.html?volver=checkout.html';
+    return;
+  }
   if (!cart.length) {
-    banner.innerHTML = `<div class="result-banner error">Tu carrito está vacío.</div>`;
-    return;
-  }
-  if (!idUsuario) {
-    banner.innerHTML = `<div class="result-banner error">Selecciona un cliente para continuar.</div>`;
+    mostrarError('Tu carrito está vacío', 'Agrega productos desde el catálogo para continuar.');
     return;
   }
 
-  const btn = document.getElementById('confirmarCompra');
-  btn.disabled = true;
-  btn.textContent = 'Procesando pago…';
+  const direccion = document.getElementById('direccion').value.trim();
+  const telefono = document.getElementById('telefono').value.trim();
+
+  botonPagar.disabled = true;
+  botonPagar.textContent = 'Procesando pago…';
+  banner.innerHTML = '';
 
   try {
     const resp = await apiSend('POST', '/ordenes', {
-      id_usuario: Number(idUsuario),
       metodo_envio: metodoEnvio,
+      direccion_envio: direccion || undefined,
+      telefono: telefono || undefined,
       items: cart.map((i) => ({ id_producto: i.id_producto, cantidad: i.cantidad })),
     });
-    banner.innerHTML = `<div class="result-banner success"><h3>Pedido confirmado #${resp.id_orden}</h3><p>Pago aprobado, stock actualizado y orden registrada. Total: ${formatCLP(resp.total)}.</p></div>`;
+    anunciar(`
+      <div class="result-banner success">
+        <h3>Pedido confirmado #${esc(resp.id_orden)}</h3>
+        <p>Pago aprobado, stock actualizado y orden registrada. Total: ${formatCLP(resp.total)}.</p>
+        <p style="margin-top:8px;"><a href="cuenta.html" style="color:var(--teal);">Ver mis pedidos →</a></p>
+      </div>`);
     clearCart();
     renderCart();
   } catch (err) {
-    banner.innerHTML = `<div class="result-banner error"><h3>No pudimos procesar la compra</h3><p>${err.error || 'Error desconocido.'}</p></div>`;
+    if (err.sesionExpirada) {
+      renderComprador();
+      mostrarError('Tu sesión expiró', 'Inicia sesión nuevamente para terminar la compra. Tu carrito se conserva.',
+        '<p style="margin-top:8px;"><a href="cuenta.html?volver=checkout.html" style="color:var(--teal);">Iniciar sesión →</a></p>');
+    } else {
+      mostrarError('No pudimos procesar la compra', err.error || 'Error desconocido.');
+    }
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Confirmar y pagar';
+    botonPagar.disabled = false;
+    botonPagar.textContent = getSession() ? 'Confirmar y pagar' : 'Inicia sesión para pagar';
   }
 });
 
-loadClientes();
+renderComprador();
 renderCart();

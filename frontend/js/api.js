@@ -1,24 +1,88 @@
-// api.js — helper de fetch al backend + carrito y sesión compartidos (localStorage)
+// api.js — helper de fetch al backend (con token JWT), carrito y sesión compartidos.
 
 const API_BASE = '/api';
 
-async function apiGet(path) {
-  const res = await fetch(`${API_BASE}${path}`);
-  if (!res.ok) throw await res.json().catch(() => ({ error: 'Error de red' }));
-  return res.json();
+// Escapa texto antes de insertarlo con innerHTML. Los nombres, descripciones y
+// URLs vienen de la base de datos (y los puede editar un administrador), así que
+// NUNCA se interpolan sin escapar: evita XSS almacenado.
+function esc(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-async function apiSend(method, path, body) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+// --- Sesión (JWT) -----------------------------------------------------------
+// Se guarda { token, id_usuario, nombre, email, rol, direccion_envio } en
+// localStorage. El token expira a las 2 h; si el servidor responde 401 se
+// cierra la sesión automáticamente.
+const SESSION_KEY = 'mokatcg_session_v2';
+try { localStorage.removeItem('pokevault_session_v1'); } catch { /* sesión antigua sin contraseña */ }
+
+function getSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY));
+  } catch {
+    return null;
+  }
+}
+
+// Recibe la respuesta de /auth/login o /auth/registro: { token, usuario }
+function setSession({ token, usuario }) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ token, ...usuario }));
+  reflectSessionInTopbar();
+}
+
+function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+  reflectSessionInTopbar();
+}
+
+const isAdmin = () => {
+  const s = getSession();
+  return Boolean(s && s.rol === 'administrador');
+};
+
+function reflectSessionInTopbar() {
+  const link = document.querySelector('a[href="cuenta.html"]');
+  if (!link) return;
+  const session = getSession();
+  link.textContent = session ? `Hola, ${session.nombre.split(' ')[0]}` : 'Mi cuenta';
+}
+
+// --- Llamadas a la API ------------------------------------------------------
+async function apiRequest(method, path, body) {
+  const session = getSession();
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (session && session.token) headers.Authorization = `Bearer ${session.token}`;
+
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw { error: 'No se pudo conectar con el servidor. ¿Está corriendo el backend?', codigo: 'RED' };
+  }
+
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw data;
+  if (!res.ok) {
+    data.status = res.status;
+    // Token vencido o cuenta eliminada: se cierra la sesión local
+    const esCredencial = path.startsWith('/auth/login') || path.startsWith('/auth/registro');
+    if (res.status === 401 && session && !esCredencial) {
+      clearSession();
+      data.sesionExpirada = true;
+    }
+    throw data;
+  }
   return data;
 }
 
+const apiGet = (path) => apiRequest('GET', path);
+const apiSend = (method, path, body) => apiRequest(method, path, body);
+
+// --- Carrito ---------------------------------------------------------------
 const CART_KEY = 'pokevault_cart_v1';
 
 function getCart() {
@@ -60,7 +124,7 @@ function updateCartQty(idProducto, cantidad) {
   const cart = getCart();
   const item = cart.find((i) => i.id_producto === idProducto);
   if (item) {
-    item.cantidad = Math.max(1, cantidad);
+    item.cantidad = Math.min(99, Math.max(1, cantidad || 1));
     saveCart(cart);
   }
 }
@@ -83,34 +147,33 @@ function formatCLP(value) {
   return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value);
 }
 
-// --- Sesión de usuario (proyecto académico: sin contraseña, solo un
-// identificador guardado en el navegador) --------------------------------
-const SESSION_KEY = 'pokevault_session_v1';
-
-function getSession() {
-  try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY));
-  } catch {
-    return null;
-  }
+function formatFecha(iso) {
+  return new Date(iso).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function setSession(usuario) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
-  reflectSessionInTopbar();
+// Si una imagen externa no carga, se reemplaza por el símbolo de la tarjeta.
+// Se hace con addEventListener (no con onerror="..." en el HTML) porque la
+// Content-Security-Policy del servidor bloquea los manejadores en línea.
+function enlazarFallbackImagenes(raiz) {
+  raiz.querySelectorAll('img[data-fallback]').forEach((img) => {
+    img.addEventListener('error', () => {
+      const padre = img.parentElement;
+      let glifo = padre.querySelector('.placeholder-glyph');
+      if (!glifo) {
+        glifo = document.createElement('span');
+        glifo.className = 'placeholder-glyph';
+        glifo.textContent = '⬡';
+        padre.appendChild(glifo);
+      }
+      glifo.style.display = 'block';
+      img.remove();
+    }, { once: true });
+  });
 }
 
-function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
-  reflectSessionInTopbar();
-}
-
-function reflectSessionInTopbar() {
-  const link = document.querySelector('a[href="cuenta.html"]');
-  if (!link) return;
-  const session = getSession();
-  link.textContent = session ? `Hola, ${session.nombre.split(' ')[0]}` : 'Mi cuenta';
-}
+// Páginas a las que se puede volver después de iniciar sesión (lista cerrada:
+// evita usar el parámetro ?volver= como redirección abierta).
+const DESTINOS_VOLVER = ['index.html', 'checkout.html', 'admin.html'];
 
 document.addEventListener('DOMContentLoaded', () => {
   updateCartCount();

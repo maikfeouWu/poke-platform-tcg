@@ -1,0 +1,41 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Administrador
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>usuarios.js
+  participant M as MongoDB<br/>usuarios · ordenes
+
+  Note over A: PUT y DELETE exigen requireAuth +<br/>requireRol("administrador")
+
+  Note over U,M: C) Cambiar el rol
+  U->>F: Elige un rol y<br/>pulsa "Guardar rol"
+  F->>A: PUT /api/usuarios/:id<br/>+ Bearer token { rol }
+  break Intenta quitarse su propio<br/>rol de administrador
+    A-->>F: 400 DATOS_INVALIDOS
+  end
+  A->>M: usuarios.updateOne({ _id },<br/>{ $set: { rol } })
+  break No existe (matchedCount = 0)
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  A-->>F: 200 { ok: true }
+  Note over A: requireAuth relee el rol desde<br/>MongoDB en cada petición: el cambio<br/>rige de inmediato, aunque el<br/>token sea antiguo
+
+  Note over U,M: D) Eliminar usuario
+  U->>F: Pulsa "Eliminar"<br/>y confirma
+  F->>A: DELETE /api/usuarios/:id<br/>+ Bearer token
+  break Es su propia cuenta
+    A-->>F: 409 AUTOELIMINACION
+  end
+  A->>M: ordenes.countDocuments({<br/>"cliente.id_usuario": id })
+  M-->>A: cantidad de órdenes
+  break Tiene órdenes<br/>(RESTRICT hecho por la app)
+    A-->>F: 409 USUARIO_CON_ORDENES
+    F-->>U: Muestra el error
+  end
+  A->>M: usuarios.deleteOne({ _id })
+  break No existe (deletedCount = 0)
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  A-->>F: 200 { ok: true }
+  F-->>U: "Usuario eliminado"

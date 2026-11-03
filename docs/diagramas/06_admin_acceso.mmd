@@ -1,0 +1,31 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Usuario
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>auth.js
+  participant M as MongoDB<br/>usuarios
+
+  U->>F: Abre admin.html
+  break No hay sesión guardada
+    F-->>U: "Acceso restringido"<br/>y botón Iniciar sesión
+  end
+  F->>A: GET /api/auth/me<br/>Authorization: Bearer token
+  Note over A: requireAuth:<br/>jwt.verify(token, HS256)
+  break Token vencido o inválido
+    A-->>F: 401 TOKEN_EXPIRADO<br/>o TOKEN_INVALIDO
+    F-->>U: "Sesión no válida"
+  end
+  A->>M: usuarios.findOne({ _id: sub })
+  M-->>A: usuario (con su rol actual)
+  A-->>F: 200 { id_usuario, nombre,<br/>email, rol }
+  break El rol no es administrador
+    F-->>U: "Sin permisos": solo<br/>para administradores
+  end
+  F-->>U: Muestra el panel: Productos,<br/>Usuarios y Pedidos
+  Note over F,A: Ocultar el panel es solo comodidad.<br/>El servidor revisa el token en cada llamada
+  opt Cada llamada de administración
+    F->>A: /api/productos, /api/usuarios<br/>o /api/ordenes + Bearer token
+    Note over A: requireAuth +<br/>requireRol("administrador")
+    A-->>F: 401 sin token válido<br/>o 403 si no es administrador
+  end

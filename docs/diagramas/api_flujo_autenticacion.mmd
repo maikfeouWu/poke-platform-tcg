@@ -1,0 +1,34 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor C as Cliente HTTP
+  participant A as API REST<br/>Express
+  participant M as MongoDB<br/>usuarios
+
+  Note over A: El token se pide una vez y<br/>se envía en cada llamada protegida
+
+  Note over C,M: A) Obtener el token (una sola vez por sesión)
+  C->>A: POST /api/auth/login<br/>{ email, password }
+  A->>M: usuarios.findOne({ email })
+  M-->>A: usuario o null
+  Note over A: bcrypt.compare(password, hash)
+  A-->>C: 200 { token, usuario }<br/>JWT HS256 con { sub, rol }<br/>que vence en 2 horas
+  Note over C: Guarda el token (el navegador<br/>usa localStorage)
+
+  Note over C,M: B) Usar el token en cada llamada protegida
+  C->>A: GET, POST, PUT o DELETE /api/...<br/>Authorization: Bearer token
+  Note over A: 1) requireAuth: verifica la firma<br/>(solo HS256) y la vigencia
+  break Falta, venció o fue manipulado
+    A-->>C: 401 NO_AUTENTICADO,<br/>TOKEN_EXPIRADO o TOKEN_INVALIDO
+  end
+  A->>M: usuarios.findOne({ _id: sub })
+  M-->>A: usuario con su rol actual
+  break La cuenta ya no existe
+    A-->>C: 401 TOKEN_INVALIDO
+  end
+  Note over A: 2) requireRol("administrador")<br/>solo en las rutas de administración
+  break El rol no alcanza
+    A-->>C: 403 SIN_PERMISO
+  end
+  Note over A: 3) Validación de datos y reglas propias<br/>(un cliente solo ve sus órdenes: 403)
+  A-->>C: 2xx con la respuesta

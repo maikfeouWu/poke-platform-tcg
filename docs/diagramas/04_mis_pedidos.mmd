@@ -1,0 +1,26 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Cliente
+  participant F as Frontend<br/>cuenta.js
+  participant A as API REST<br/>auth.js · ordenes.js
+  participant M as MongoDB<br/>usuarios · ordenes
+
+  U->>F: Entra a "Mi cuenta"
+  break No hay sesión guardada
+    F-->>U: Muestra registro e<br/>inicio de sesión
+  end
+  F->>A: GET /api/ordenes/mias<br/>Authorization: Bearer token
+  Note over A: requireAuth:<br/>jwt.verify(token, HS256)
+  break Token vencido o manipulado
+    A-->>F: 401 TOKEN_EXPIRADO<br/>o TOKEN_INVALIDO
+    Note over F: clearSession()<br/>"Tu sesión expiró"
+  end
+  A->>M: usuarios.findOne({ _id: sub })
+  M-->>A: usuario con su rol actual
+  A->>M: ordenes.find({<br/>"cliente.id_usuario": id del token<br/>}).sort({ fecha: -1 })
+  Note right of M: Índice<br/>ix_ordenes_cliente_fecha
+  M-->>A: órdenes con sus<br/>items embebidos
+  Note over A: El filtro usa el id del token:<br/>nadie puede pedir los<br/>pedidos de otro
+  A-->>F: 200 [ordenes]
+  F-->>U: Pedidos desplegables: items,<br/>precio al comprar, envío,<br/>total y referencia de pago

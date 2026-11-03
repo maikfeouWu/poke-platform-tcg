@@ -1,38 +1,41 @@
-// server.js — Punto de entrada del backend de Moka Tcg (proyecto Poke-Platform TCG)
+// server.js — Punto de entrada del backend de Moka Tcg (Etapa 2: Express + MongoDB).
+//   1. Se conecta a MongoDB y asegura colecciones/validadores/índices.
+//   2. Si la base está vacía, carga los datos de ejemplo (AUTO_SEED=true).
+//   3. Levanta la API REST y el frontend estático.
 
-const path = require('path');
-const express = require('express');
-const cors = require('cors');
+const config = require('./config');
+const { conectar, cerrar } = require('./db');
+const { sembrarSiVacio } = require('./seed/sembrar');
+const { crearApp } = require('./app');
 
-require('./db'); // asegura que la BD exista antes de levantar rutas
+async function main() {
+  try {
+    await conectar();
+    console.log(`[db] Conectado a MongoDB (base "${config.dbName}").`);
+  } catch (err) {
+    console.error('\n[db] No se pudo conectar a MongoDB:', err.message);
+    console.error('[db] Revisa MONGODB_URI (y, en Atlas, que tu IP/0.0.0.0/0 esté permitida en Network Access).\n');
+    process.exit(1);
+  }
 
-const productosRouter = require('./routes/productos');
-const usuariosRouter = require('./routes/usuarios');
-const ordenesRouter = require('./routes/ordenes');
+  if (config.autoSeed) await sembrarSiVacio();
 
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(cors());
-app.use(express.json());
-
-app.use('/api/productos', productosRouter);
-app.use('/api/usuarios', usuariosRouter);
-app.use('/api/ordenes', ordenesRouter);
-
-app.get('/api/health', (req, res) => res.json({ status: 'ok', servicio: 'moka-tcg-backend' }));
-
-// Sirve el frontend estático (catálogo, checkout, cuenta, admin)
-const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
-app.use(express.static(FRONTEND_DIR));
-
-app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api/')) return next();
-  res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
-});
-
-if (!process.argv.includes('--reset-only')) {
-  app.listen(PORT, () => {
-    console.log(`\n  Moka Tcg backend corriendo en http://localhost:${PORT}\n`);
+  const app = crearApp();
+  const server = app.listen(config.port, () => {
+    console.log(`\n  Moka Tcg backend corriendo en http://localhost:${config.port}\n`);
   });
+
+  const apagar = async (senal) => {
+    console.log(`\n[server] ${senal} recibido: cerrando...`);
+    server.close();
+    await cerrar();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => apagar('SIGINT'));
+  process.on('SIGTERM', () => apagar('SIGTERM'));
 }
+
+main().catch((err) => {
+  console.error('[server] Error fatal al iniciar:', err);
+  process.exit(1);
+});

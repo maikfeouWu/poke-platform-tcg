@@ -32,129 +32,152 @@
     <p class="eyebrow-line">Mantenedores de Productos y Usuarios, y gestión de estado de pedidos.</p>
   </div>
 
-  <div class="admin-tabs" id="adminTabs">
-    <button class="tab-btn is-active" data-panel="productos">Mantener Productos</button>
-    <button class="tab-btn" data-panel="usuarios">Mantener Usuarios</button>
-    <button class="tab-btn" data-panel="pedidos">Pedidos</button>
-  </div>
-
-  <!-- MANTENEDOR PRODUCTOS -->
-  <section class="panel admin-panel" id="panel-productos">
-    <h3>Nuevo producto</h3>
-    <form class="form-inline" id="formProducto">
-      <div class="field"><label>Nombre</label><input name="nombre" required></div>
-      <div class="field"><label>Precio (CLP)</label><input name="precio_actual" type="number" required></div>
-      <div class="field"><label>Precio sugerido (Collectr)</label><input name="precio_sugerido" type="number" placeholder="Opcional"></div>
-      <div class="field"><label>Stock</label><input name="cantidad_disponible" type="number" value="0"></div>
-      <div class="field">
-        <label>Categoría</label>
-        <select name="tipo_producto" id="tipoProductoSelect">
-          <option value="single">Carta suelta (single)</option>
-          <option value="sellado">Sellado</option>
-          <option value="accesorio">Accesorio</option>
-        </select>
-      </div>
-
-      <!-- Campos propios de SINGLE -->
-      <div class="field campos-single">
-        <label>Rareza</label>
-        <select name="rareza">
-          <option value="Comunes">Comunes</option>
-          <option value="EX">EX</option>
-          <option value="Full Art">Full Art</option>
-          <option value="Alt Art">Alt Art</option>
-          <option value="Hyper Rare">Hyper Rare</option>
-          <option value="Promo Card">Promo Card</option>
-        </select>
-      </div>
-      <div class="field campos-single">
-        <label>Condición</label>
-        <select name="condicion">
-          <option value="NM">Near Mint (NM)</option>
-          <option value="LP">Lightly Played (LP)</option>
-          <option value="MP">Moderately Played (MP)</option>
-          <option value="DMG">Damaged (DMG)</option>
-        </select>
-      </div>
-      <div class="field campos-single">
-        <label>Acabado</label>
-        <select name="acabado">
-          <option value="Foil">Foil</option>
-          <option value="Non-Foil">Non-Foil</option>
-          <option value="Reverse">Reverse Holo</option>
-        </select>
-      </div>
-      <div class="field campos-single">
-        <label>Idioma</label>
-        <select name="idioma">
-          <option value="EN">Inglés (EN)</option>
-          <option value="ES">Español (ES)</option>
-          <option value="JP">Japonés (JP)</option>
-        </select>
-      </div>
-      <div class="field campos-single">
-        <label>Expansión</label>
-        <select name="id_expansion" id="expansionSelectAdmin"></select>
-      </div>
-
-      <!-- Campos propios de SELLADO -->
-      <div class="field campos-sellado" style="display:none;"><label>Tipo de caja</label><input name="tipo_caja" placeholder="Booster Box, ETB, Bundle…"></div>
-      <div class="field campos-sellado" style="display:none;">
-        <label>Idioma</label>
-        <select name="idioma_sellado">
-          <option value="EN">Inglés (EN)</option>
-          <option value="ES">Español (ES)</option>
-          <option value="JP">Japonés (JP)</option>
-        </select>
-      </div>
-
-      <!-- Campos propios de ACCESORIO -->
-      <div class="field campos-accesorio" style="display:none;"><label>Tipo</label><input name="tipo_accesorio" placeholder="Sleeve, toploader, carpeta…"></div>
-      <div class="field campos-accesorio" style="display:none;"><label>Marca</label><input name="marca" placeholder="Opcional"></div>
-
-      <div class="field" style="grid-column: 1 / -1;"><label>URL de la imagen (opcional)</label><input name="imagen_url" placeholder="https://ejemplo.com/carta.jpg"></div>
-      <div class="field" style="grid-column: 1 / -1;"><label>Descripción / especificaciones</label><textarea name="descripcion" rows="2" placeholder="Detalles que verá el cliente al abrir la ficha del producto…" style="background:var(--surface); border:1px solid var(--line); color:var(--ink-strong); border-radius:7px; padding:10px 12px; font-family:var(--font-body);"></textarea></div>
-      <button class="btn btn-primary" type="submit">Crear producto</button>
-    </form>
-
-    <p class="filter-hint" style="color:var(--cream-dim); font-size:0.8rem; margin-bottom:10px;">Edita cualquier campo de un producto ya existente directamente en la tabla y presiona "Guardar" en su fila.</p>
-    <table class="data-table">
-      <thead><tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Sugerido</th><th>Stock</th><th>URL de imagen</th><th>Descripción</th><th></th></tr></thead>
-      <tbody id="productosBody"></tbody>
-    </table>
+  <!-- Acceso restringido: se muestra mientras se verifica el token o si no hay permisos -->
+  <section class="panel guard-panel" id="adminGuard">
+    <h3 id="guardTitulo">Verificando permisos…</h3>
+    <p id="guardTexto" style="color:var(--cream-dim);">Comprobando tu sesión con el servidor.</p>
+    <a class="btn btn-primary" id="guardLink" href="cuenta.html?volver=admin.html" style="display:none;"></a>
   </section>
 
-  <!-- MANTENEDOR USUARIOS -->
-  <section class="panel admin-panel" id="panel-usuarios" style="display:none;">
-    <h3>Nuevo usuario</h3>
-    <form class="form-inline" id="formUsuario">
-      <div class="field"><label>Nombre</label><input name="nombre" required></div>
-      <div class="field"><label>Email</label><input name="email" type="email" required></div>
-      <div class="field"><label>Dirección</label><input name="direccion_envio"></div>
-      <div class="field">
-        <label>Rol</label>
-        <select name="rol"><option value="cliente">Cliente</option><option value="administrador">Administrador</option></select>
-      </div>
-      <button class="btn btn-primary" type="submit">Crear usuario</button>
-    </form>
+  <div id="adminContent" style="display:none;">
 
-    <table class="data-table">
-      <thead><tr><th>ID</th><th>Nombre</th><th>Email</th><th>Rol</th><th></th></tr></thead>
-      <tbody id="usuariosBody"></tbody>
-    </table>
-  </section>
+    <div id="adminMsg" class="notice admin-notice" style="display:none;" role="status"></div>
 
-  <!-- PEDIDOS -->
-  <section class="panel admin-panel" id="panel-pedidos" style="display:none;">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3>Pedidos recientes</h3>
-      <button class="btn btn-ghost on-dark" id="refreshPedidos">Actualizar</button>
+    <div class="admin-tabs" id="adminTabs">
+      <button class="tab-btn is-active" data-panel="productos">Mantener Productos</button>
+      <button class="tab-btn" data-panel="usuarios">Mantener Usuarios</button>
+      <button class="tab-btn" data-panel="pedidos">Pedidos</button>
     </div>
-    <table class="data-table">
-      <thead><tr><th>ID</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Actualizar</th><th></th></tr></thead>
-      <tbody id="pedidosBody"></tbody>
-    </table>
-  </section>
+
+    <!-- MANTENEDOR PRODUCTOS -->
+    <section class="panel admin-panel" id="panel-productos">
+      <h3>Nuevo producto</h3>
+      <form class="form-inline" id="formProducto">
+        <div class="field"><label>Nombre</label><input name="nombre" required maxlength="160"></div>
+        <div class="field"><label>Precio (CLP)</label><input name="precio_actual" type="number" min="1" required></div>
+        <div class="field"><label>Precio sugerido (Collectr)</label><input name="precio_sugerido" type="number" min="1" placeholder="Opcional"></div>
+        <div class="field"><label>Stock</label><input name="cantidad_disponible" type="number" min="0" value="0"></div>
+        <div class="field">
+          <label>Categoría</label>
+          <select name="tipo_producto" id="tipoProductoSelect">
+            <option value="single">Carta suelta (single)</option>
+            <option value="sellado">Sellado</option>
+            <option value="accesorio">Accesorio</option>
+          </select>
+        </div>
+
+        <!-- Campos propios de SINGLE -->
+        <div class="field campos-single">
+          <label>Rareza</label>
+          <select name="rareza">
+            <option value="Comunes">Comunes</option>
+            <option value="EX">EX</option>
+            <option value="Full Art">Full Art</option>
+            <option value="Alt Art">Alt Art</option>
+            <option value="Hyper Rare">Hyper Rare</option>
+            <option value="Promo Card">Promo Card</option>
+          </select>
+        </div>
+        <div class="field campos-single">
+          <label>Condición</label>
+          <select name="condicion">
+            <option value="NM">Near Mint (NM)</option>
+            <option value="LP">Lightly Played (LP)</option>
+            <option value="MP">Moderately Played (MP)</option>
+            <option value="DMG">Damaged (DMG)</option>
+          </select>
+        </div>
+        <div class="field campos-single">
+          <label>Acabado</label>
+          <select name="acabado">
+            <option value="Foil">Foil</option>
+            <option value="Non-Foil">Non-Foil</option>
+            <option value="Reverse">Reverse Holo</option>
+          </select>
+        </div>
+        <div class="field campos-single">
+          <label>Idioma</label>
+          <select name="idioma">
+            <option value="EN">Inglés (EN)</option>
+            <option value="ES">Español (ES)</option>
+            <option value="JP">Japonés (JP)</option>
+          </select>
+        </div>
+        <div class="field campos-single">
+          <label>Expansión</label>
+          <select name="id_expansion" id="expansionSelectAdmin"></select>
+        </div>
+
+        <!-- Campos propios de SELLADO -->
+        <div class="field campos-sellado" style="display:none;"><label>Tipo de caja</label><input name="tipo_caja" placeholder="Booster Box, ETB, Bundle…" maxlength="40"></div>
+        <div class="field campos-sellado" style="display:none;">
+          <label>Idioma</label>
+          <select name="idioma_sellado">
+            <option value="EN">Inglés (EN)</option>
+            <option value="ES">Español (ES)</option>
+            <option value="JP">Japonés (JP)</option>
+          </select>
+        </div>
+
+        <!-- Campos propios de ACCESORIO -->
+        <div class="field campos-accesorio" style="display:none;"><label>Tipo</label><input name="tipo_accesorio" placeholder="Sleeve, toploader, carpeta…" maxlength="40"></div>
+        <div class="field campos-accesorio" style="display:none;"><label>Marca</label><input name="marca" placeholder="Opcional" maxlength="60"></div>
+
+        <div class="field" style="grid-column: 1 / -1;"><label>URL de la imagen (opcional)</label><input name="imagen_url" placeholder="https://ejemplo.com/carta.jpg" maxlength="255"></div>
+        <div class="field" style="grid-column: 1 / -1;"><label>Descripción / especificaciones</label><textarea name="descripcion" rows="2" maxlength="2000" placeholder="Detalles que verá el cliente al abrir la ficha del producto…" style="background:var(--surface); border:1px solid var(--line); color:var(--ink-strong); border-radius:7px; padding:10px 12px; font-family:var(--font-body);"></textarea></div>
+        <button class="btn btn-primary" type="submit">Crear producto</button>
+      </form>
+
+      <p class="filter-hint" style="color:var(--cream-dim); font-size:0.8rem; margin-bottom:10px;">Edita cualquier campo de un producto ya existente directamente en la tabla y presiona "Guardar" en su fila.</p>
+      <p class="table-hint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Sugerido</th><th>Stock</th><th>URL de imagen</th><th>Descripción</th><th></th></tr></thead>
+          <tbody id="productosBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MANTENEDOR USUARIOS -->
+    <section class="panel admin-panel" id="panel-usuarios" style="display:none;">
+      <h3>Nuevo usuario</h3>
+      <form class="form-inline" id="formUsuario">
+        <div class="field"><label>Nombre</label><input name="nombre" required minlength="2" maxlength="120"></div>
+        <div class="field"><label>Email</label><input name="email" type="email" required maxlength="160" autocomplete="off"></div>
+        <div class="field"><label>Contraseña (mín. 8)</label><input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></div>
+        <div class="field"><label>Dirección</label><input name="direccion_envio" maxlength="220"></div>
+        <div class="field">
+          <label>Rol</label>
+          <select name="rol"><option value="cliente">Cliente</option><option value="administrador">Administrador</option></select>
+        </div>
+        <button class="btn btn-primary" type="submit">Crear usuario</button>
+      </form>
+
+      <p class="table-hint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>Nombre</th><th>Email</th><th>Rol</th><th>Alta</th><th></th></tr></thead>
+          <tbody id="usuariosBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PEDIDOS -->
+    <section class="panel admin-panel" id="panel-pedidos" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>Pedidos recientes</h3>
+        <button class="btn btn-ghost on-dark" id="refreshPedidos">Actualizar</button>
+      </div>
+      <p class="table-hint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Actualizar</th><th></th></tr></thead>
+          <tbody id="pedidosBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
 </main>
 
 <script src="js/api.js"></script>

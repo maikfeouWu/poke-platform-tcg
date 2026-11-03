@@ -1,0 +1,31 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Administrador
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>usuarios.js
+  participant M as MongoDB<br/>usuarios · counters
+
+  Note over A: Todas las rutas /api/usuarios exigen<br/>requireAuth + requireRol("administrador")
+
+  Note over U,M: A) Listar usuarios
+  F->>A: GET /api/usuarios<br/>+ Bearer token
+  A->>M: usuarios.find()<br/>.sort({ creado_en: -1 })
+  M-->>A: usuarios
+  A-->>F: 200 [usuarios]<br/>(nunca incluye password_hash)
+  F-->>U: Tabla de usuarios<br/>con su rol
+
+  Note over U,M: B) Crear usuario
+  U->>F: Completa el formulario
+  F->>A: POST /api/usuarios<br/>{ nombre, email, password, rol }
+  break Datos inválidos
+    A-->>F: 400 DATOS_INVALIDOS
+  end
+  A->>M: usuarios.findOne({ email })
+  break El email ya existe
+    A-->>F: 409 EMAIL_DUPLICADO
+  end
+  Note over A: bcrypt.hash(password, 10 rondas)
+  A->>M: counters (nuevo id) y<br/>usuarios.insertOne(documento)
+  A-->>F: 201 { id_usuario }
+  F-->>U: "Usuario creado"<br/>y recarga la tabla
