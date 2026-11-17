@@ -1,4 +1,4 @@
-# Despliegue — Moka Tcg (Etapa 2)
+# Despliegue — Moka Tcg (Etapas 2 y 3)
 
 Moka Tcg se despliega en **dos servicios gratuitos**:
 
@@ -96,8 +96,25 @@ tabla de abajo.
 | `CORS_ORIGIN` | Opcional | Orígenes permitidos separados por coma. Vacío = cualquiera (no hace falta tocarlo si el frontend lo sirve el mismo servidor) |
 | `JWT_EXPIRES_IN` | Opcional | Vigencia del token (por defecto `2h`) |
 | `NODE_VERSION` | Opcional | Versión de Node en Render (en `render.yaml` está `20.11.0`; sirve cualquier 18 o superior) |
+| `STORAGE_PROVIDER` | Opcional | `local` (por defecto): las fotos van al disco de Render, que **se borra en cada despliegue**; sirve para probar. `s3`: Cloudflare R2, S3, B2 o MinIO (ver la sección siguiente) |
+| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_URL` | Solo con `s3` | Datos del bucket. `STORAGE_S3_REGION` es `auto` en R2. La clave secreta nunca va en el repositorio |
 
 Detalle de todas las variables: [docs/API.md, sección 8.5](docs/API.md#85-variables-de-entorno).
+
+### Fotos con Cloudflare R2 (Etapa 3, opcional)
+
+Sin esto la aplicación funciona igual, pero las fotos subidas desde el panel se pierden en cada
+despliegue. Para que persistan:
+
+1. En Cloudflare → **R2** → crea el bucket `moka-fotos`.
+2. En el bucket → **Settings** → activa el acceso público (dominio `r2.dev`) o conecta un dominio propio. Copia la URL pública.
+3. **R2** → **Manage API tokens** → crea un token de *Object Read & Write* solo para ese bucket. Copia el *Access Key ID*, el *Secret Access Key* y la URL de la cuenta (`https://<ID-DE-CUENTA>.r2.cloudflarestorage.com`).
+4. En Render → **Environment**: `STORAGE_PROVIDER=s3`, `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET=moka-fotos`, `STORAGE_S3_REGION=auto`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` y `STORAGE_PUBLIC_URL` (la URL pública del paso 2, sin `/` final).
+5. Redespliega, entra a **Administración → Productos**, sube una foto del anverso y comprueba que aparece en el catálogo y que su dirección empieza con `STORAGE_PUBLIC_URL`.
+
+La decisión, los costos y cómo cambiar a otro proveedor están en
+[docs/ALMACENAMIENTO_FOTOS.md](docs/ALMACENAMIENTO_FOTOS.md) y en el informe del Control 3
+([`docs/control3/`](docs/control3/)).
 
 ### Verificar que funciona
 

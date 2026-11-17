@@ -8,12 +8,12 @@ Diseño de Software"* (Etienne Araya Cisternas).
 **Stack:** Node.js · Express · MongoDB (driver oficial) · JWT + bcrypt · frontend en HTML, CSS y
 JavaScript sin frameworks.
 
-| | Etapa 1 (entregada) | Etapa 2 (esta versión) |
-|---|---|---|
-| Base de datos | SQLite, modelo relacional | **MongoDB**, modelo de documentos |
-| Backend | Express, sin sesión | Express con **JWT**, roles, límites de uso y cabeceras de seguridad |
-| Frontend | Catálogo, checkout, cuenta y administración | Las mismas páginas, ahora con registro e inicio de sesión reales, "Mis pedidos" y panel protegido por rol |
-| Documentación | Informe y diagramas | Además: modelo NoSQL, consultas convertidas, diagramas de secuencia y API REST |
+| | Etapa 1 (entregada) | Etapa 2 | Etapa 3 (esta versión) |
+|---|---|---|---|
+| Base de datos | SQLite, modelo relacional | **MongoDB**, modelo de documentos | Igual; las fotos van fuera de la base |
+| Backend | Express, sin sesión | Express con **JWT**, roles, límites de uso y cabeceras de seguridad | Suma el servicio de **almacenamiento de fotos** (23 endpoints, versión 3.0.0) |
+| Frontend | Catálogo, checkout, cuenta y administración | Las mismas páginas, ahora con registro e inicio de sesión reales, "Mis pedidos" y panel protegido por rol | Subida de fotos (anverso y reverso) en el panel, miniaturas y «Cargar más» en el catálogo, botones con estilo uniforme |
+| Documentación | Informe y diagramas | Además: modelo NoSQL, consultas convertidas, diagramas de secuencia y API REST | Además: informe del Control 3, diagrama de arquitectura y guía de almacenamiento de fotos |
 
 El modelo relacional de la Etapa 1 se conserva en [`database/relacional/`](database/relacional/).
 
@@ -26,11 +26,21 @@ El modelo relacional de la Etapa 1 se conserva en [`database/relacional/`](datab
 | Uso obligatorio de Git | Historial de commits pequeños y descriptivos en español (ver [Git](#git-cómo-se-trabajó)) |
 | Convertir el modelo relacional a NoSQL | [docs/MODELO_NOSQL.md](docs/MODELO_NOSQL.md) (destino de cada tabla, análisis relación por relación y un documento JSON por colección, validados con `npm run docs:validar`), [`backend/schema.js`](backend/schema.js) y [`database/mongodb/`](database/mongodb/) |
 | Convertir las consultas SQL a NoSQL | Las 13 consultas en [docs/CONSULTAS_NOSQL.md](docs/CONSULTAS_NOSQL.md), con un verificador de equivalencia (`npm run verify:nosql`) |
-| Un diagrama de secuencia por cada sección de la página | [docs/DIAGRAMAS_SECUENCIA.md](docs/DIAGRAMAS_SECUENCIA.md) (14 diagramas + 1 de apoyo; fuentes en [`docs/diagramas/`](docs/diagramas/)) |
-| Documentación de la API REST | [docs/API.md](docs/API.md): introducción, 21 endpoints, autenticación, errores, ejemplos, límites, seguridad y otros aspectos |
+| Un diagrama de secuencia por cada sección de la página | [docs/DIAGRAMAS_SECUENCIA.md](docs/DIAGRAMAS_SECUENCIA.md) (15 diagramas + 1 de apoyo; fuentes en [`docs/diagramas/`](docs/diagramas/)) |
+| Documentación de la API REST | [docs/API.md](docs/API.md): introducción, 23 endpoints, autenticación, errores, ejemplos, límites, seguridad y otros aspectos |
 
 La presentación (PPT) y el informe actualizado se entregan aparte, junto con el enlace a este
 repositorio.
+
+## Etapa 3: Control 3 (servicio en la nube) y dónde está
+
+| Requisito | Dónde está |
+|-----------|------------|
+| Informe del Control 3 (arquitectura, necesidad, estimación de carga, matriz de decisión, decisión y sensibilidad) | [`docs/control3/`](docs/control3/): `informe_control3.pdf` y su fuente LaTeX (`main.tex`) |
+| Cifras verificables | `cd backend && npm run control3:calcular` (recalcula carga, costos y matriz; escribe `docs/control3/calculos.json` y `tablas.tex`) |
+| Servicio adicional: almacenamiento de fotos | [`backend/servicios/`](backend/servicios/) (`almacenamiento.js`, `imagenes.js`, `sigv4.js`) y [docs/ALMACENAMIENTO_FOTOS.md](docs/ALMACENAMIENTO_FOTOS.md) (puesta en marcha con Cloudflare R2, umbrales y cómo cambiar de proveedor) |
+| Endpoints nuevos | `PUT` y `DELETE /api/productos/:id/imagenes/:lado` ([docs/API.md](docs/API.md), ahora 23 endpoints) |
+| Diagrama de arquitectura de despliegue y diagrama de secuencia de la subida de fotos | [docs/DIAGRAMAS_SECUENCIA.md](docs/DIAGRAMAS_SECUENCIA.md) (diagrama 7c y sección «Arquitectura de despliegue») |
 
 ## Cómo correrlo
 
@@ -99,8 +109,9 @@ poke-platform-tcg/
 │   ├── utils/               # validar.js (validación y anti inyección NoSQL) · modelos.js
 │   ├── seed/                # datos de ejemplo y su carga (datos.js, documentos.js, sembrar.js, cli.js)
 │   ├── consultas/           # las 13 consultas: sql.js y nosql.js
-│   ├── scripts/             # smoke.js · verificar-consultas.js · export-mongosh.js
-│   ├── test/api.test.js     # pruebas de integración
+│   ├── servicios/           # Etapa 3: almacenamiento.js (R2/S3/local) · imagenes.js · sigv4.js
+│   ├── scripts/             # smoke.js · verificar-consultas.js · export-mongosh.js · control3-calcular.js
+│   ├── test/                # api.test.js (integración) · almacenamiento.test.js (fotos, sin internet)
 │   └── .env.example         # plantilla de configuración
 ├── frontend/
 │   ├── index.html           # Catálogo y ficha de producto
@@ -112,7 +123,7 @@ poke-platform-tcg/
 ├── database/
 │   ├── relacional/          # Etapa 1: esquema, datos y las 13 consultas en SQL
 │   └── mongodb/             # Etapa 2: esquema e índices, datos y las 13 consultas (scripts de mongosh)
-├── docs/                    # API.md · MODELO_NOSQL.md · CONSULTAS_NOSQL.md · DIAGRAMAS_SECUENCIA.md · diagramas/
+├── docs/                    # API.md · MODELO_NOSQL.md · CONSULTAS_NOSQL.md · DIAGRAMAS_SECUENCIA.md · ALMACENAMIENTO_FOTOS.md · diagramas/ · control3/
 ├── DEPLOY.md                # Despliegue con MongoDB Atlas + Render
 └── render.yaml              # Blueprint de Render
 ```
@@ -128,7 +139,9 @@ Los scripts de `database/mongodb/` y `docs/CONSULTAS_NOSQL.md` **se generan desd
 | [docs/MODELO_NOSQL.md](docs/MODELO_NOSQL.md) | Del modelo relacional al de documentos: decisiones, índices, validación e integridad |
 | [docs/CONSULTAS_NOSQL.md](docs/CONSULTAS_NOSQL.md) | Las 13 consultas, SQL y MongoDB lado a lado |
 | [docs/DIAGRAMAS_SECUENCIA.md](docs/DIAGRAMAS_SECUENCIA.md) | Un diagrama de secuencia por sección de la página |
-| [DEPLOY.md](DEPLOY.md) | Puesta en línea con MongoDB Atlas y Render |
+| [docs/ALMACENAMIENTO_FOTOS.md](docs/ALMACENAMIENTO_FOTOS.md) | Servicio de fotos (Cloudflare R2): decisión, puesta en marcha, umbrales y cambio de proveedor |
+| [docs/control3/](docs/control3/) | Informe del Control 3 (PDF y fuente LaTeX) y sus cálculos |
+| [DEPLOY.md](DEPLOY.md) | Puesta en línea con MongoDB Atlas, Render y (opcional) Cloudflare R2 |
 
 ## Git: cómo se trabajó
 
