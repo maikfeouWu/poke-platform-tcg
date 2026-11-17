@@ -12,6 +12,9 @@ process.env.ADMIN_EMAIL = 'admin@gmail.com'; // las pruebas usan siempre las cue
 process.env.ADMIN_PASSWORD = '1234'; // aunque el .env tenga otras
 process.env.AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX || '1000';
 process.env.BCRYPT_ROUNDS = process.env.BCRYPT_ROUNDS || '4'; // hashes rápidos solo en tests
+// Las fotos de prueba van a una carpeta temporal (proveedor "local"), nunca al bucket real.
+process.env.STORAGE_PROVIDER = 'local';
+process.env.STORAGE_LOCAL_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'moka-api-fotos-'));
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,11 +28,16 @@ let base;
 let admin;
 let cliente;
 
-async function api(metodo, ruta, { token, body } = {}) {
+// `archivo` + `tipo` envían un archivo tal cual (fotos); `body` envía JSON.
+async function api(metodo, ruta, { token, body, archivo, tipo } = {}) {
   const res = await fetch(`${base}${ruta}`, {
     method: metodo,
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(archivo ? { 'Content-Type': tipo } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: archivo || (body ? JSON.stringify(body) : undefined),
   });
   const texto = await res.text();
   return { status: res.status, json: texto ? JSON.parse(texto) : null, headers: res.headers };
@@ -148,4 +156,60 @@ test('un cliente no puede ver pedidos ajenos', async () => {
   const otro = await api('POST', '/api/auth/registro', { body: { nombre: 'Test Dos', email: 'test.dos@prueba.cl', password: 'ClaveSegura123' } });
   assert.equal((await api('GET', '/api/ordenes/1', { token: otro.json.token })).status, 403);
   assert.equal((await api('GET', '/api/ordenes/1', { token: cliente })).status, 200);
+});
+
+// --- Entrega 3: fotos de producto (servicio de almacenamiento) --------------------------------------
+// PNG de 1x1 píxel (67 bytes): alcanza para probar el flujo completo.
+const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('fotos: sin token 401, cliente 403 y administrador sube anverso y reverso que se sirven en /media', async () => {
+  const ruta = '/api/productos/4/imagenes';
+  assert.equal((await api('PUT', `${ruta}/anverso`, { archivo: PNG_1X1, tipo: 'image/png' })).status, 401);
+  assert.equal((await api('PUT', `${ruta}/anverso`, { token: cliente, archivo: PNG_1X1, tipo: 'image/png' })).status, 403);
+
+  const a = await api('PUT', `${ruta}/anverso`, { token: admin, archivo: PNG_1X1, tipo: 'image/png' });
+  assert.equal(a.status, 200, JSON.stringify(a.json));
+  assert.match(a.json.url, /^\/media\/productos\/4\/anverso-[0-9a-f]{10}\.png$/);
+  const r = await api('PUT', `${ruta}/reverso`, { token: admin, archivo: PNG_1X1, tipo: 'image/png' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+
+  const ficha = await api('GET', '/api/productos/4');
+  assert.equal(ficha.json.imagen_url, a.json.url);
+  assert.equal(ficha.json.imagen_reverso_url, r.json.url);
+
+  const foto = await fetch(`${base}${a.json.url}`);
+  assert.equal(foto.status, 200);
+  assert.equal(foto.headers.get('content-type'), 'image/png');
+  assert.match(foto.headers.get('cache-control'), /immutable/);
+  assert.deepEqual(Buffer.from(await foto.arrayBuffer()), PNG_1X1);
+  const falta = await fetch(`${base}/media/productos/4/no-existe.png`);
+  assert.equal(falta.status, 404);
+  assert.notEqual(falta.headers.get('content-type'), 'text/html; charset=UTF-8', 'una foto inexistente no debe devolver la página de inicio');
+});
+
+test('fotos: rechaza archivos que no son imagen, demasiado grandes, lado inválido y producto inexistente', async () => {
+  const put = (ruta, opciones) => api('PUT', ruta, { token: admin, ...opciones });
+  assert.equal((await put('/api/productos/4/imagenes/anverso', { archivo: Buffer.from('<?php echo 1; ?> no soy imagen'), tipo: 'image/png' })).status, 415);
+  assert.equal((await put('/api/productos/4/imagenes/anverso', { body: { url: 'x' } })).status, 415, 'JSON en vez de archivo');
+  assert.equal((await put('/api/productos/4/imagenes/anverso', { archivo: Buffer.alloc(1_000_001), tipo: 'image/png' })).status, 413);
+  assert.equal((await put('/api/productos/4/imagenes/lateral', { archivo: PNG_1X1, tipo: 'image/png' })).status, 400);
+  assert.equal((await put('/api/productos/99999/imagenes/anverso', { archivo: PNG_1X1, tipo: 'image/png' })).status, 404);
+});
+
+test('fotos: guardar el producto desde el panel no borra la miniatura; cambiar la URL a mano sí; quitar la foto limpia todo', async () => {
+  const subida = await api('PUT', '/api/productos/5/imagenes/anverso', { token: admin, archivo: PNG_1X1, tipo: 'image/png' });
+  assert.equal(subida.status, 200);
+  const antes = (await api('GET', '/api/productos/5')).json;
+  // El panel reenvía imagen_url en cada "Guardar": con la misma URL no cambia nada
+  await api('PUT', '/api/productos/5', { token: admin, body: { precio_actual: antes.precio_actual, imagen_url: antes.imagen_url } });
+  assert.equal((await api('GET', '/api/productos/5')).json.imagen_miniatura_url, antes.imagen_miniatura_url);
+  // Una URL externa distinta reemplaza la foto: la miniatura anterior ya no corresponde
+  await api('PUT', '/api/productos/5', { token: admin, body: { imagen_url: 'https://placehold.co/400x560' } });
+  const externa = (await api('GET', '/api/productos/5')).json;
+  assert.equal(externa.imagen_url, 'https://placehold.co/400x560');
+  assert.equal(externa.imagen_miniatura_url, null);
+  // Quitar la foto
+  assert.equal((await api('DELETE', '/api/productos/5/imagenes/anverso', { token: admin })).status, 200);
+  assert.equal((await api('GET', '/api/productos/5')).json.imagen_url, null);
+  assert.equal((await api('DELETE', '/api/productos/5/imagenes/lateral', { token: admin })).status, 400);
 });

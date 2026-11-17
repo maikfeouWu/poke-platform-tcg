@@ -80,6 +80,8 @@ aplicarEsquema(
       cantidad_disponible: { bsonType: "number", minimum: 0 },
       tipo_producto: { enum: ["single", "sellado", "accesorio"] },
       imagen_url: { bsonType: ["string", "null"], maxLength: 255 },
+      imagen_reverso_url: { bsonType: ["string", "null"], maxLength: 255 },
+      imagen_miniatura_url: { bsonType: ["string", "null"], maxLength: 255 },
       descripcion: { bsonType: ["string", "null"], maxLength: 2000 },
       precio_sugerido: { bsonType: ["number", "null"], minimum: 1 },
       descuento_coleccionista: { bsonType: "number", minimum: 0, maximum: 100 },

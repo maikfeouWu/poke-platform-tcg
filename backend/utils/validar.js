@@ -84,6 +84,15 @@ function nuevoValidador() {
       return s;
     },
 
+    // Foto de producto: URL http(s) o una ruta /media/... (foto guardada por STORAGE_PROVIDER=local).
+    urlImagen(campo, v, opts) {
+      if (typeof v === 'string') {
+        const s = v.trim();
+        if (/^\/media\/[a-z0-9][a-z0-9/_.-]{0,200}$/.test(s) && !s.includes('..') && !s.includes('//')) return s;
+      }
+      return api.url(campo, v, opts);
+    },
+
     // Lanza 400 si algún campo falló.
     ok() {
       if (errores.length) throw badRequest(`Datos inválidos: ${errores[0]}`, { detalles: [...errores] });

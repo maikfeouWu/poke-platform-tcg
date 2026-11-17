@@ -75,6 +75,8 @@ const productos = {
       cantidad_disponible: { bsonType: 'number', minimum: 0 },
       tipo_producto: { enum: ENUMS.tipo_producto },
       imagen_url: textoONulo(255),
+      imagen_reverso_url: textoONulo(255),
+      imagen_miniatura_url: textoONulo(255),
       descripcion: textoONulo(2000),
       precio_sugerido: { bsonType: ['number', 'null'], minimum: 1 },
       descuento_coleccionista: { bsonType: 'number', minimum: 0, maximum: 100 },

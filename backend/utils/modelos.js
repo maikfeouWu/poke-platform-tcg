@@ -13,6 +13,8 @@ function productoDTO(p) {
     precio_actual: p.precio_actual,
     cantidad_disponible: p.cantidad_disponible,
     imagen_url: p.imagen_url ?? null,
+    imagen_reverso_url: p.imagen_reverso_url ?? null,
+    imagen_miniatura_url: p.imagen_miniatura_url ?? null,
     descripcion: p.descripcion ?? null,
     precio_sugerido: p.precio_sugerido ?? null,
   };

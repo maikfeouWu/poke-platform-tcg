@@ -6,11 +6,14 @@
 //   POST   /api/productos                    [admin] crear (incluye atributos del subtipo)
 //   PUT    /api/productos/:id                [admin] modificar
 //   DELETE /api/productos/:id                [admin] eliminar (409 si tiene ventas)
+//   PUT    /api/productos/:id/imagenes/:lado [admin] subir la foto (anverso | reverso) — Entrega 3
+//   DELETE /api/productos/:id/imagenes/:lado [admin] quitar la foto (anverso | reverso)
 //
 // Todas las consultas a MongoDB reciben valores YA validados (strings/números
 // primitivos), por lo que no es posible inyectar operadores ($ne, $gt, ...).
 
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const config = require('../config');
 const { col, siguienteId } = require('../db');
 const { ENUMS } = require('../schema');
@@ -18,9 +21,21 @@ const { requireAuth, requireRol } = require('../middleware/auth');
 const { asyncHandler, notFound, badRequest, conflict } = require('../middleware/errores');
 const { nuevoValidador, idDeParametro, queryString, esVacio } = require('../utils/validar');
 const { productoDTO, expansionDTO, fechaISO } = require('../utils/modelos');
+const { almacenamiento } = require('../servicios/almacenamiento');
+const { subirImagenProducto, quitarImagenProducto, borrarArchivosPropios, urlsDeFotos, unsupportedMedia } = require('../servicios/imagenes');
 
 const router = express.Router();
 const soloAdmin = [requireAuth, requireRol('administrador')];
+
+// Subida de fotos: el cuerpo ES el archivo (image/jpeg, image/png o image/webp), no un JSON.
+const recibirFoto = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: config.limites.fotoMaxBytes });
+const limiteFotos = rateLimit({
+  windowMs: config.limites.fotosVentanaMs,
+  limit: config.limites.fotosMaxPorVentana,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Demasiadas subidas de fotos desde tu IP. Intenta nuevamente más tarde.', codigo: 'LIMITE_EXCEDIDO' },
+});
 
 const cuerpo = (req) => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {});
 
@@ -107,7 +122,7 @@ router.post('/', ...soloAdmin, asyncHandler(async (req, res) => {
     precio_actual: v.num('precio_actual', b.precio_actual, { min: 1, max: 100000000 }),
     cantidad_disponible: v.int('cantidad_disponible', b.cantidad_disponible, { min: 0, max: 100000, opcional: true, defecto: 0 }),
     tipo_producto: v.enum('tipo_producto', b.tipo_producto, ENUMS.tipo_producto),
-    imagen_url: v.url('imagen_url', b.imagen_url),
+    imagen_url: v.urlImagen('imagen_url', b.imagen_url),
     descripcion: v.str('descripcion', b.descripcion, { max: 2000, opcional: true }),
     // PUNTO DE INTEGRACIÓN CON COLLECTR: hoy el administrador escribe el precio sugerido a mano.
     // Con una API key de Collectr, aquí se puede consultar su API por nombre y expansión para
@@ -158,7 +173,11 @@ router.put('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
   if (!esVacio(b.nombre)) obligatorio('nombre', v.str('nombre', b.nombre, { max: 160 }));
   if (!esVacio(b.precio_actual)) obligatorio('precio_actual', v.num('precio_actual', b.precio_actual, { min: 1, max: 100000000 }));
   if (!esVacio(b.cantidad_disponible)) obligatorio('cantidad_disponible', v.int('cantidad_disponible', b.cantidad_disponible, { min: 0, max: 100000 }));
-  opcional('imagen_url', v.url('imagen_url', b.imagen_url));
+  const nuevaImagen = v.urlImagen('imagen_url', b.imagen_url);
+  opcional('imagen_url', nuevaImagen);
+  // El panel envía imagen_url en cada "Guardar": solo si la URL CAMBIÓ la miniatura guardada deja de corresponder.
+  const imagenCambio = presente('imagen_url') && (nuevaImagen ?? null) !== (existente.imagen_url ?? null);
+  if (imagenCambio) unset.imagen_miniatura_url = '';
   opcional('descripcion', v.str('descripcion', b.descripcion, { max: 2000, opcional: true }));
   // (Mismo punto de integración con Collectr que en el POST de arriba.)
   opcional('precio_sugerido', v.num('precio_sugerido', b.precio_sugerido, { min: 1, max: 100000000, opcional: true }));
@@ -189,6 +208,10 @@ router.put('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
     const r = await col('productos').updateOne({ _id: id }, update);
     if (r.matchedCount === 0) throw notFound('Producto no encontrado.');
   }
+  // Foto reemplazada por otra URL: se borran del almacenamiento los archivos propios que quedaron sin uso.
+  if (imagenCambio) {
+    await borrarArchivosPropios(almacenamiento(), [existente.imagen_url, existente.imagen_miniatura_url]);
+  }
   res.json({ ok: true });
 }));
 
@@ -206,8 +229,29 @@ router.delete('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
       pedidos: pedidos.map((o) => ({ id_orden: o._id, estado: o.estado, fecha: fechaISO(o.fecha) })),
     });
   }
+  const existente = await col('productos').findOne({ _id: id }, { projection: { imagen_url: 1, imagen_reverso_url: 1, imagen_miniatura_url: 1 } });
   const r = await col('productos').deleteOne({ _id: id });
   if (r.deletedCount === 0) throw notFound('Producto no encontrado.');
+  if (existente) await borrarArchivosPropios(almacenamiento(), urlsDeFotos(existente));
+  res.json({ ok: true });
+}));
+
+// ---------------------------------------------------------------------------
+// Fotos del producto (Entrega 3): el archivo viaja al backend, que lo valida, crea la miniatura
+// y lo guarda con el servicio de almacenamiento (servicios/almacenamiento.js).
+// ---------------------------------------------------------------------------
+router.put('/:id/imagenes/:lado', limiteFotos, ...soloAdmin, recibirFoto, asyncHandler(async (req, res) => {
+  const id = idDeParametro(req.params.id);
+  if (!Buffer.isBuffer(req.body)) throw unsupportedMedia('El Content-Type debe ser image/jpeg, image/png o image/webp y el cuerpo, el archivo.');
+  const r = await subirImagenProducto({
+    productos: col('productos'), almacenamiento: almacenamiento(), id, lado: req.params.lado, buffer: req.body, maxBytes: config.limites.fotoMaxBytes,
+  });
+  res.json({ ok: true, ...r });
+}));
+
+router.delete('/:id/imagenes/:lado', ...soloAdmin, asyncHandler(async (req, res) => {
+  const id = idDeParametro(req.params.id);
+  await quitarImagenProducto({ productos: col('productos'), almacenamiento: almacenamiento(), id, lado: req.params.lado });
   res.json({ ok: true });
 }));
 

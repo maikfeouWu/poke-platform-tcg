@@ -34,7 +34,8 @@ function manejadorErrores(err, req, res, next) {
   }
   // Errores del parser de JSON (body-parser)
   if (err.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'El cuerpo de la solicitud supera el límite permitido (100 KB).', codigo: 'PAYLOAD_DEMASIADO_GRANDE' });
+    const kb = Math.round((Number(err.limit) || 100000) / 1000);
+    return res.status(413).json({ error: `El cuerpo de la solicitud supera el límite permitido (${kb} KB).`, codigo: 'PAYLOAD_DEMASIADO_GRANDE' });
   }
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'El cuerpo de la solicitud no es un JSON válido.', codigo: 'JSON_INVALIDO' });

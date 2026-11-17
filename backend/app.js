@@ -64,7 +64,7 @@ function crearApp() {
   app.get('/api/health', asyncHandler(async (req, res) => {
     try {
       await ping();
-      res.json({ status: 'ok', servicio: 'moka-tcg-backend', version: '2.0.0', base_de_datos: 'conectada' });
+      res.json({ status: 'ok', servicio: 'moka-tcg-backend', version: '3.0.0', base_de_datos: 'conectada' });
     } catch (err) {
       res.status(503).json({ status: 'error', servicio: 'moka-tcg-backend', base_de_datos: 'sin conexión' });
     }
@@ -80,6 +80,13 @@ function crearApp() {
 
   // Las respuestas de la API pueden contener datos personales: no se cachean.
   app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+  // Fotos guardadas en el disco del servidor (STORAGE_PROVIDER=local). Con "s3" las fotos se
+  // sirven desde el bucket y esta ruta queda vacía. Los nombres llevan hash: se cachean 1 año.
+  if (config.almacenamiento.proveedor === 'local') {
+    app.use('/media', express.static(config.almacenamiento.dirLocal, { maxAge: '365d', immutable: true, index: false, dotfiles: 'deny' }));
+    app.use('/media', (req, res) => res.status(404).end()); // foto inexistente: 404 real, no la página de inicio
+  }
 
   app.use('/api/auth', authRouter);
   app.use('/api/productos', productosRouter);

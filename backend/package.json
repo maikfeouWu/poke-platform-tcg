@@ -1,7 +1,7 @@
 {
   "name": "moka-tcg-backend",
-  "version": "2.0.0",
-  "description": "Backend Etapa 2 - Moka Tcg / Poke-Platform TCG (Express + MongoDB + JWT)",
+  "version": "3.0.0",
+  "description": "Backend Etapa 3 - Moka Tcg / Poke-Platform TCG (Express + MongoDB + JWT + almacenamiento de fotos)",
   "main": "server.js",
   "type": "commonjs",
   "engines": {
@@ -15,8 +15,10 @@
     "smoke": "node scripts/smoke.js",
     "docs:mongosh": "node scripts/export-mongosh.js",
     "docs:validar": "node scripts/validar-ejemplos.js",
+    "control3:calcular": "node scripts/control3-calcular.js",
     "verify:nosql": "node --no-warnings scripts/verificar-consultas.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test test/api.test.js test/almacenamiento.test.js",
+    "test:almacenamiento": "node --test test/almacenamiento.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -27,5 +29,8 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongodb": "^6.9.0"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.34.1"
   }
 }
