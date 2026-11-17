@@ -122,7 +122,7 @@ async function loadProductosAdmin() {
     const productos = [...singles, ...sellados, ...accesorios];
 
     if (!productos.length) {
-      tbody.innerHTML = '<tr><td colspan="9">Sin productos registrados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10">Sin productos registrados.</td></tr>';
       return;
     }
 
@@ -134,11 +134,23 @@ async function loadProductosAdmin() {
         <td><input type="number" min="1" data-field="precio_actual" value="${esc(p.precio_actual)}" style="width:90px;${ESTILO_INPUT}"></td>
         <td><input type="number" min="1" data-field="precio_sugerido" value="${esc(p.precio_sugerido ?? '')}" placeholder="—" style="width:90px;${ESTILO_INPUT}"></td>
         <td><input type="number" min="0" data-field="cantidad_disponible" value="${esc(p.cantidad_disponible)}" style="width:64px;${ESTILO_INPUT}"></td>
-        <td><input type="text" data-field="imagen_url" value="${esc(p.imagen_url ?? '')}" placeholder="https://…" style="width:150px;${ESTILO_INPUT}"></td>
-        <td><input type="text" data-field="descripcion" value="${esc(p.descripcion ?? '')}" placeholder="Descripción…" style="width:160px;${ESTILO_INPUT}"></td>
+        <td><input type="text" data-field="imagen_url" value="${esc(p.imagen_url ?? '')}" placeholder="https://…" style="width:104px;${ESTILO_INPUT}"></td>
+        <td class="fotos-celda">
+          ${['anverso', 'reverso'].map((lado) => {
+            const url = lado === 'anverso' ? (p.imagen_miniatura_url || p.imagen_url) : p.imagen_reverso_url;
+            return `<div class="foto-slot">
+              ${url ? `<img src="${esc(url)}" alt="${lado} de ${esc(p.nombre)}" width="36" height="50" loading="lazy">` : '<span class="foto-vacia" aria-hidden="true">—</span>'}
+              <label class="btn btn-ghost on-dark btn-sm">${lado === 'anverso' ? 'Anverso' : 'Reverso'}
+                <input type="file" hidden accept="image/jpeg,image/png,image/webp" data-foto="${lado}" data-id="${esc(p.id_producto)}">
+              </label>
+              ${url ? `<button class="btn btn-ghost on-dark btn-sm" data-quitar-foto="${lado}" data-id="${esc(p.id_producto)}" title="Quitar la foto del ${lado}">✕</button>` : ''}
+            </div>`;
+          }).join('')}
+        </td>
+        <td><input type="text" data-field="descripcion" value="${esc(p.descripcion ?? '')}" placeholder="Descripción…" style="width:110px;${ESTILO_INPUT}"></td>
         <td class="row-actions">
-          <button data-save="${esc(p.id_producto)}">Guardar</button>
-          <button data-del="${esc(p.id_producto)}">Eliminar</button>
+          <button class="btn btn-primary btn-sm" data-save="${esc(p.id_producto)}">Guardar</button>
+          <button class="btn btn-danger btn-sm" data-del="${esc(p.id_producto)}">Eliminar</button>
         </td>
       </tr>`).join('');
 
@@ -164,6 +176,36 @@ async function loadProductosAdmin() {
       });
     });
 
+    // Subir / quitar fotos (servicio de almacenamiento, Entrega 3)
+    tbody.querySelectorAll('input[data-foto]').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const archivo = input.files[0];
+        if (!archivo) return;
+        const problema = validarFoto(archivo);
+        if (problema) { avisar(problema, 'error'); input.value = ''; return; }
+        try {
+          await apiSubirFoto(input.dataset.id, input.dataset.foto, archivo);
+          avisar(`Foto del ${input.dataset.foto} guardada.`);
+          loadProductosAdmin();
+        } catch (err) {
+          manejarError(err, 'No se pudo subir la foto.');
+          input.value = '';
+        }
+      });
+    });
+    tbody.querySelectorAll('[data-quitar-foto]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm(`¿Quitar la foto del ${btn.dataset.quitarFoto}?`)) return;
+        try {
+          await apiSend('DELETE', `/productos/${btn.dataset.id}/imagenes/${btn.dataset.quitarFoto}`);
+          avisar('Foto eliminada.');
+          loadProductosAdmin();
+        } catch (err) {
+          manejarError(err, 'No se pudo quitar la foto.');
+        }
+      });
+    });
+
     tbody.querySelectorAll('[data-save]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.save;
@@ -184,13 +226,14 @@ async function loadProductosAdmin() {
     });
   } catch (err) {
     console.error(err);
-    tbody.innerHTML = '<tr><td colspan="9">Error cargando productos.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10">Error cargando productos.</td></tr>';
     if (err.sesionExpirada) manejarError(err);
   }
 }
 
 document.getElementById('formProducto').addEventListener('submit', async (e) => {
   e.preventDefault();
+  limpiarCamposConError(e.target);
   const form = new FormData(e.target);
   const tipo = form.get('tipo_producto');
   const numero = (campo) => (form.get(campo) ? Number(form.get(campo)) : undefined);
@@ -219,13 +262,26 @@ document.getElementById('formProducto').addEventListener('submit', async (e) => 
     Object.assign(payload, { tipo_accesorio: texto('tipo_accesorio'), marca: texto('marca') });
   }
 
+  // Las fotos se validan ANTES de crear el producto, para no dejarlo a medias por un archivo inválido.
+  const fotos = [['anverso', document.getElementById('fotoAnverso').files[0]], ['reverso', document.getElementById('fotoReverso').files[0]]].filter(([, f]) => f);
+  for (const [lado, archivo] of fotos) {
+    const problema = validarFoto(archivo);
+    if (problema) { avisar(`Foto del ${lado}: ${problema}`, 'error'); return; }
+  }
+
   try {
     const r = await apiSend('POST', '/productos', payload);
+    const fallidas = [];
+    for (const [lado, archivo] of fotos) {
+      try { await apiSubirFoto(r.id_producto, lado, archivo); } catch (err) { fallidas.push(`${lado}: ${err.error || 'error desconocido'}`); }
+    }
     e.target.reset();
     toggleCamposPorTipo();
-    avisar(`Producto #${r.id_producto} creado.`);
+    if (fallidas.length) avisar(`Producto #${r.id_producto} creado, pero no se pudieron subir todas las fotos. Súbelas desde la tabla.`, 'error', fallidas);
+    else avisar(`Producto #${r.id_producto} creado${fotos.length ? ' con sus fotos' : ''}.`);
     loadProductosAdmin();
   } catch (err) {
+    marcarCamposConError(e.target, err);
     manejarError(err, 'No se pudo crear el producto.');
   }
 });
@@ -251,8 +307,8 @@ async function loadUsuariosAdmin() {
         </td>
         <td>${u.creado_en ? esc(formatFecha(u.creado_en)) : '—'}</td>
         <td class="row-actions">
-          <button data-save-rol="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Guardar rol</button>
-          <button data-del="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Eliminar</button>
+          <button class="btn btn-primary btn-sm" data-save-rol="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Guardar rol</button>
+          <button class="btn btn-danger btn-sm" data-del="${esc(u.id_usuario)}" ${soyYo ? 'disabled' : ''}>Eliminar</button>
         </td>
       </tr>`;
     }).join('');
@@ -289,6 +345,7 @@ async function loadUsuariosAdmin() {
 
 document.getElementById('formUsuario').addEventListener('submit', async (e) => {
   e.preventDefault();
+  limpiarCamposConError(e.target);
   const form = new FormData(e.target);
   try {
     await apiSend('POST', '/usuarios', {
@@ -302,6 +359,7 @@ document.getElementById('formUsuario').addEventListener('submit', async (e) => {
     avisar('Usuario creado.');
     loadUsuariosAdmin();
   } catch (err) {
+    marcarCamposConError(e.target, err);
     manejarError(err, 'No se pudo crear el usuario.');
   }
 });
@@ -352,8 +410,8 @@ async function loadPedidos() {
           </select>
         </td>
         <td class="row-actions">
-          <button data-detalle="${esc(o.id_orden)}">Detalle</button>
-          <button data-del-orden="${esc(o.id_orden)}">Eliminar</button>
+          <button class="btn btn-ghost on-dark btn-sm" data-detalle="${esc(o.id_orden)}">Detalle</button>
+          <button class="btn btn-danger btn-sm" data-del-orden="${esc(o.id_orden)}">Eliminar</button>
         </td>
       </tr>`).join('');
 

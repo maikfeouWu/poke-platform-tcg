@@ -124,6 +124,9 @@
         <div class="field campos-accesorio" style="display:none;"><label>Marca</label><input name="marca" placeholder="Opcional" maxlength="60"></div>
 
         <div class="field" style="grid-column: 1 / -1;"><label>URL de la imagen (opcional)</label><input name="imagen_url" placeholder="https://ejemplo.com/carta.jpg" maxlength="255"></div>
+        <div class="field"><label for="fotoAnverso">…o sube la foto del anverso</label><input id="fotoAnverso" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        <div class="field"><label for="fotoReverso">Foto del reverso (opcional)</label><input id="fotoReverso" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        <p class="filter-hint" style="grid-column: 1 / -1; color:var(--cream-dim); font-size:0.8rem; margin:0;">JPEG, PNG o WebP de hasta 1 MB. Si subes el anverso se genera solo la miniatura que usa el catálogo.</p>
         <div class="field" style="grid-column: 1 / -1;"><label>Descripción / especificaciones</label><textarea name="descripcion" rows="2" maxlength="2000" placeholder="Detalles que verá el cliente al abrir la ficha del producto…" style="background:var(--surface); border:1px solid var(--line); color:var(--ink-strong); border-radius:7px; padding:10px 12px; font-family:var(--font-body);"></textarea></div>
         <button class="btn btn-primary" type="submit">Crear producto</button>
       </form>
@@ -132,7 +135,7 @@
       <p class="table-hint">Desliza la tabla hacia los lados para ver todas las columnas.</p>
       <div class="table-scroll">
         <table class="data-table">
-          <thead><tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Sugerido</th><th>Stock</th><th>URL de imagen</th><th>Descripción</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Sugerido</th><th>Stock</th><th>URL de imagen</th><th>Fotos</th><th>Descripción</th><th></th></tr></thead>
           <tbody id="productosBody"></tbody>
         </table>
       </div>

@@ -94,6 +94,7 @@ async function cargarMisPedidos() {
 document.getElementById('formRegistro').addEventListener('submit', async (e) => {
   e.preventDefault();
   mostrarMensaje('registroMsg', '');
+  limpiarCamposConError(e.target);
   const form = new FormData(e.target);
   const boton = e.target.querySelector('button[type="submit"]');
   boton.disabled = true;
@@ -107,6 +108,7 @@ document.getElementById('formRegistro').addEventListener('submit', async (e) => 
     e.target.reset();
     sesionIniciada(resp);
   } catch (err) {
+    marcarCamposConError(e.target, err);
     mostrarMensaje('registroMsg', err.error || 'No se pudo crear la cuenta.');
   } finally {
     boton.disabled = false;
@@ -116,6 +118,7 @@ document.getElementById('formRegistro').addEventListener('submit', async (e) => 
 document.getElementById('formLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
   mostrarMensaje('loginMsg', '');
+  limpiarCamposConError(e.target);
   const form = new FormData(e.target);
   const boton = e.target.querySelector('button[type="submit"]');
   boton.disabled = true;
@@ -127,6 +130,7 @@ document.getElementById('formLogin').addEventListener('submit', async (e) => {
     e.target.reset();
     sesionIniciada(resp);
   } catch (err) {
+    marcarCamposConError(e.target, err);
     mostrarMensaje('loginMsg', err.error || 'No se pudo iniciar sesión.');
   } finally {
     boton.disabled = false;

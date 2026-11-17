@@ -8,8 +8,15 @@ let currentTipo = 'single';
 let chipState = { rareza: '', idioma: '', expansion: '' };
 let numeroBusqueda = 0; // descarta respuestas atrasadas si el usuario filtra rápido
 
+// El catálogo se carga de a 24 productos ("Cargar más"): con fotos de cientos de KB, bajar todo de
+// una vez no escala (ver el informe del Control 3, sección "Estimación de carga").
+const POR_PAGINA = 24;
+let paginaActual = 1;
+let productosVisibles = [];
+
 const grid = document.getElementById('cardGrid');
 const resultsCount = document.getElementById('resultsCount');
+const loadMore = document.getElementById('loadMore');
 const filterRail = document.getElementById('filterRail');
 const groupExpansion = document.getElementById('groupExpansion');
 const groupRareza = document.getElementById('groupRareza');
@@ -46,6 +53,9 @@ function setupChips(containerId, key) {
   });
 }
 
+// En el listado se usa la miniatura (decenas de KB); la foto completa se baja solo al abrir la ficha.
+const fotoListado = (p) => p.imagen_miniatura_url || p.imagen_url;
+
 function cardTemplate(p) {
   const RAREZAS_PREMIUM = ['EX', 'Full Art', 'Alt Art', 'Hyper Rare', 'Promo Card'];
   const isRare = RAREZAS_PREMIUM.includes(p.rareza);
@@ -60,8 +70,8 @@ function cardTemplate(p) {
       <div class="tcg-card-art">
         ${p.rareza ? `<span class="rarity-badge">${esc(p.rareza)}</span>` : ''}
         ${p.condicion ? `<span class="condition-badge">${esc(p.condicion)}</span>` : ''}
-        ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" loading="lazy" data-fallback>` : ''}
-        <span class="placeholder-glyph" style="${p.imagen_url ? 'display:none;' : ''}">⬡</span>
+        ${fotoListado(p) ? `<img src="${esc(fotoListado(p))}" alt="${esc(p.nombre)}" width="300" height="420" loading="lazy" decoding="async" data-fallback>` : ''}
+        <span class="placeholder-glyph" style="${fotoListado(p) ? 'display:none;' : ''}">⬡</span>
       </div>
       <div class="tcg-card-body">
         <span class="card-set">${esc(metaBits.join(' · ') || 'Moka Tcg')}</span>
@@ -77,7 +87,7 @@ function cardTemplate(p) {
   `;
 }
 
-async function loadProductos() {
+async function loadProductos({ siguiente = false } = {}) {
   const params = new URLSearchParams();
   params.set('tipo_producto', currentTipo);
 
@@ -96,26 +106,45 @@ async function loadProductos() {
   if (min) params.set('precio_min', min);
   if (max) params.set('precio_max', max);
 
+  // Nueva búsqueda: vuelve a la página 1. "Cargar más": pide la siguiente y la agrega al final.
+  paginaActual = siguiente ? paginaActual + 1 : 1;
+  params.set('pagina', paginaActual);
+  params.set('limite', POR_PAGINA);
+
   const miBusqueda = ++numeroBusqueda;
-  resultsCount.textContent = 'Buscando…';
+  if (!siguiente) resultsCount.textContent = 'Buscando…';
+  loadMore.disabled = true;
   try {
-    const productos = await apiGet(`/productos?${params.toString()}`);
+    const { datos, total } = await apiGetPagina(`/productos?${params.toString()}`);
     if (miBusqueda !== numeroBusqueda) return; // llegó una respuesta más nueva
-    renderGrid(productos);
+    productosVisibles = siguiente ? productosVisibles.concat(datos) : datos;
+    renderGrid(productosVisibles, total);
   } catch (err) {
     if (miBusqueda !== numeroBusqueda) return;
+    if (siguiente) {
+      paginaActual -= 1; // la página no se cargó: "Cargar más" vuelve a intentarla
+      loadMore.disabled = false;
+      resultsCount.textContent = `No se pudo cargar más productos. ${err.error || 'Error de conexión.'}`;
+      return;
+    }
     grid.innerHTML = `<div class="empty-state">No fue posible cargar el catálogo. ${esc(err.error || 'Error de conexión.')}</div>`;
     resultsCount.textContent = '';
+    loadMore.style.display = 'none';
   }
 }
 
-function renderGrid(productos) {
+function renderGrid(productos, total) {
   if (!productos.length) {
     grid.innerHTML = '<div class="empty-state">Sin resultados para estos filtros. Prueba otra combinación.</div>';
     resultsCount.textContent = '0 resultados';
+    loadMore.style.display = 'none';
     return;
   }
-  resultsCount.textContent = `${productos.length} resultado${productos.length === 1 ? '' : 's'}`;
+  resultsCount.textContent = productos.length < total
+    ? `Mostrando ${productos.length} de ${total} resultados`
+    : `${total} resultado${total === 1 ? '' : 's'}`;
+  loadMore.style.display = productos.length < total ? 'inline-flex' : 'none';
+  loadMore.disabled = false;
   grid.innerHTML = productos.map(cardTemplate).join('');
   enlazarFallbackImagenes(grid);
 
@@ -133,6 +162,8 @@ function renderGrid(productos) {
     card.addEventListener('click', () => openProductModal(card.dataset.open));
   });
 }
+
+loadMore.addEventListener('click', () => loadProductos({ siguiente: true }));
 
 function setCategory(tipo) {
   currentTipo = tipo;
@@ -173,8 +204,15 @@ async function openProductModal(id) {
 
     modalContent.innerHTML = `
       <div class="modal-grid">
-        <div class="modal-art">
-          ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
+        <div>
+          <div class="modal-art">
+            ${p.imagen_url ? `<img id="modalImg" src="${esc(p.imagen_url)}" alt="${esc(p.nombre)} (anverso)" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
+          </div>
+          ${p.imagen_url && p.imagen_reverso_url ? `
+          <div class="art-toggle" role="group" aria-label="Lado de la carta">
+            <button type="button" class="btn btn-ghost on-dark btn-sm is-active" data-lado="anverso" data-src="${esc(p.imagen_url)}">Anverso</button>
+            <button type="button" class="btn btn-ghost on-dark btn-sm" data-lado="reverso" data-src="${esc(p.imagen_reverso_url)}">Reverso</button>
+          </div>` : ''}
         </div>
         <div>
           <h2>${esc(p.nombre)}</h2>
@@ -190,6 +228,15 @@ async function openProductModal(id) {
       </div>
     `;
     enlazarFallbackImagenes(modalContent);
+    modalContent.querySelectorAll('.art-toggle [data-lado]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const img = document.getElementById('modalImg');
+        if (!img) return;
+        img.src = btn.dataset.src;
+        img.alt = `${p.nombre} (${btn.dataset.lado})`;
+        modalContent.querySelectorAll('.art-toggle [data-lado]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      });
+    });
     document.getElementById('modalAddToCart')?.addEventListener('click', () => {
       addToCart({ ...p, tipo_producto: p.tipo_producto });
       closeModal();

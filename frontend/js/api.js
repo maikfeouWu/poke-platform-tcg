@@ -48,10 +48,14 @@ function reflectSessionInTopbar() {
 }
 
 // --- Llamadas a la API ------------------------------------------------------
-async function apiRequest(method, path, body) {
+// `body` puede ser un objeto (se envía como JSON) o un archivo (File/Blob: se envía tal cual, con su
+// propio Content-Type; es lo que usa la subida de fotos). Con { conTotal: true } la respuesta es
+// { datos, total } y `total` sale de la cabecera X-Total-Count (paginación del catálogo).
+async function apiRequest(method, path, body, opciones = {}) {
   const session = getSession();
   const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const esArchivo = typeof Blob !== 'undefined' && body instanceof Blob;
+  if (body !== undefined) headers['Content-Type'] = esArchivo ? body.type : 'application/json';
   if (session && session.token) headers.Authorization = `Bearer ${session.token}`;
 
   let res;
@@ -59,7 +63,7 @@ async function apiRequest(method, path, body) {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : (esArchivo ? body : JSON.stringify(body)),
     });
   } catch {
     throw { error: 'No se pudo conectar con el servidor. ¿Está corriendo el backend?', codigo: 'RED' };
@@ -76,11 +80,22 @@ async function apiRequest(method, path, body) {
     }
     throw data;
   }
+  if (opciones.conTotal) return { datos: data, total: Number(res.headers.get('X-Total-Count')) || 0 };
   return data;
 }
 
 const apiGet = (path) => apiRequest('GET', path);
+const apiGetPagina = (path) => apiRequest('GET', path, undefined, { conTotal: true });
 const apiSend = (method, path, body) => apiRequest(method, path, body);
+const apiSubirFoto = (idProducto, lado, archivo) => apiRequest('PUT', `/productos/${encodeURIComponent(idProducto)}/imagenes/${lado}`, archivo);
+
+// Valida en el navegador lo mismo que valida el servidor (así el error sale antes de subir el archivo).
+const FOTO_MAX_BYTES = 1000000;
+function validarFoto(archivo) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) return 'La foto debe ser JPEG, PNG o WebP.';
+  if (archivo.size > FOTO_MAX_BYTES) return `La foto pesa ${(archivo.size / 1000).toFixed(0)} KB y el máximo es ${FOTO_MAX_BYTES / 1000} KB.`;
+  return null;
+}
 
 // --- Carrito ---------------------------------------------------------------
 const CART_KEY = 'pokevault_cart_v1';
@@ -149,6 +164,38 @@ function formatCLP(value) {
 
 function formatFecha(iso) {
   return new Date(iso).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+// --- Errores por campo -------------------------------------------------------
+// La API devuelve las validaciones fallidas como "campo: motivo" en `detalles`. Estas funciones
+// marcan en rojo cada campo del formulario que tenga ese `name` y escriben el motivo debajo.
+function limpiarCamposConError(form) {
+  form.querySelectorAll('[aria-invalid="true"]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+  form.querySelectorAll('.field-error').forEach((el) => el.remove());
+}
+
+// Devuelve cuántos campos marcó (0 si el error no es de validación o no coincide con ningún campo).
+function marcarCamposConError(form, err) {
+  limpiarCamposConError(form);
+  const detalles = Array.isArray(err && err.detalles) ? err.detalles : [];
+  let marcados = 0;
+  detalles.forEach((detalle, i) => {
+    const texto = String(detalle);
+    const corte = texto.indexOf(':');
+    if (corte < 1) return;
+    const campo = form.elements.namedItem(texto.slice(0, corte).trim());
+    if (!(campo instanceof Element) || campo.getAttribute('aria-invalid') === 'true') return;
+    const aviso = document.createElement('small');
+    aviso.className = 'field-error';
+    aviso.id = `err-${campo.name}-${i}`;
+    aviso.textContent = texto.slice(corte + 1).trim();
+    campo.setAttribute('aria-invalid', 'true');
+    campo.setAttribute('aria-describedby', aviso.id);
+    (campo.closest('.field') || campo.parentElement).appendChild(aviso);
+    if (!marcados) campo.focus();
+    marcados += 1;
+  });
+  return marcados;
 }
 
 // Si una imagen externa no carga, se reemplaza por el símbolo de la tarjeta.

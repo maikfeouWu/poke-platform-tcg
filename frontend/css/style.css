@@ -310,6 +310,25 @@ select option {
 .btn-block { width: 100%; margin-top: 16px; }
 
 .btn-danger { background: var(--danger-bg); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(1.12); }
+
+/* Botón compacto para las acciones dentro de las tablas del panel (Guardar / Eliminar / Detalle) */
+.btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 6px; }
+.btn-ghost.is-active { border-color: var(--gold); color: var(--ink-strong); }
+
+/* Catálogo: botón "Cargar más" */
+.load-more-row { display: flex; justify-content: center; margin: 24px 0 8px; }
+
+/* Ficha del producto: alternar anverso / reverso */
+.art-toggle { display: flex; gap: 8px; margin-top: 10px; }
+.art-toggle .btn { flex: 1; }
+
+/* Panel admin: miniaturas y subida de fotos por producto */
+.fotos-celda { white-space: nowrap; }
+.foto-slot { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
+.foto-slot .btn { padding: 4px 8px; }
+.foto-slot img { width: 36px; height: 50px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.foto-vacia { display: inline-flex; width: 36px; height: 50px; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 4px; color: var(--cream-dim); }
 
 /* --- Category tabs ---------------------------------------------------- */
 .category-tabs {
@@ -610,6 +629,16 @@ select option {
   padding: 10px 12px;
 }
 
+/* Campo con error de validación (lo marca marcarCamposConError en js/api.js) */
+.field input[aria-invalid="true"], .field select[aria-invalid="true"] {
+  border-color: var(--danger-text);
+  box-shadow: 0 0 0 1px var(--danger-text);
+}
+.field-error {
+  color: var(--danger-text);
+  font-size: 0.78rem;
+}
+
 .ship-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -757,7 +786,7 @@ table.data-table {
 }
 
 .row-actions { display: flex; gap: 8px; }
-.row-actions button {
+.row-actions button:not(.btn) {
   background: transparent;
   border: 1px solid var(--line);
   color: var(--ink);
@@ -766,11 +795,12 @@ table.data-table {
   cursor: pointer;
   font-size: 0.78rem;
 }
-.row-actions button:hover { border-color: var(--teal); color: var(--teal); }
+.row-actions button:not(.btn):hover { border-color: var(--teal); color: var(--teal); }
 /* En las tablas la celda debe seguir siendo una celda (con flex se desalinean los bordes de la fila) */
 td.row-actions { display: table-cell; white-space: nowrap; }
 td.row-actions button + button { margin-left: 8px; }
 .row-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Cuenta: dos paneles (crear cuenta / iniciar sesión) lado a lado; en pantallas angostas, uno bajo el otro */
 .auth-layout {
