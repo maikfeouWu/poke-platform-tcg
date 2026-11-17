@@ -8,6 +8,8 @@
 
 process.env.MONGODB_DB = process.env.MONGODB_DB_TEST || 'moka_tcg_test';
 process.env.AUTO_SEED = 'false';
+process.env.ADMIN_EMAIL = 'admin@gmail.com'; // las pruebas usan siempre las cuentas de ejemplo,
+process.env.ADMIN_PASSWORD = '1234'; // aunque el .env tenga otras
 process.env.AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX || '1000';
 process.env.BCRYPT_ROUNDS = process.env.BCRYPT_ROUNDS || '4'; // hashes rápidos solo en tests
 
@@ -44,7 +46,7 @@ test.before(async () => {
   await sembrar({ reset: true });
   server = crearApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
-  admin = await login('etienne.admin@mokatcg.cl', 'Admin123!');
+  admin = await login('admin@gmail.com', '1234');
   cliente = await login('valentina.rojas@mail.com', 'Cliente123!');
 });
 

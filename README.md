@@ -5,21 +5,6 @@ marca **Moka Tcg** y un tema oscuro en tonos violeta. Es el proyecto del curso *
 Datos y Programación Web**, construido a partir del documento *"Poke-Platform TCG — Documento de
 Diseño de Software"* (Etienne Araya Cisternas).
 
-<<<<<<< HEAD
-
-## Cómo correrlo localmente
-```bash
-Requiere Node.js 22.23.2
-#Teniendo la versión correcta de node.js, instalamos las dependencias y luego nos permitiría ver la pagina.
-cd poke-platform-tcg/backend
-npm install
-npm start
-```
-Abre `http://localhost:3000`. Al primer arranque se crea automáticamente
-`backend/data/pokevault.db` con el esquema y los datos de ejemplo — no se
-necesita instalar ni configurar un motor de base de datos aparte.
-
-=======
 **Stack:** Node.js · Express · MongoDB (driver oficial) · JWT + bcrypt · frontend en HTML, CSS y
 JavaScript sin frameworks.
 
@@ -77,11 +62,12 @@ accesorios, 4 expansiones, 2 usuarios y 1 pedido).
 
 | Rol | Email | Contraseña |
 |-----|-------|------------|
-| Administrador | `etienne.admin@mokatcg.cl` | `Admin123!` |
+| Administrador | `admin@gmail.com` | `1234` |
 | Cliente | `valentina.rojas@mail.com` | `Cliente123!` |
 
-Son solo para desarrollo. Se pueden cambiar con `ADMIN_PASSWORD` y `DEMO_PASSWORD` en el `.env`
-(valen para la próxima vez que se carguen los datos de ejemplo). Cualquiera puede crear su propia
+Son solo para desarrollo. Se pueden cambiar con `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `DEMO_PASSWORD` en el
+`.env` (valen para la próxima vez que se carguen los datos de ejemplo; en una base que ya tiene datos, el
+correo y la clave del administrador se cambian con `npm run admin:set`, ver `DEPLOY.md`). Cualquiera puede crear su propia
 cuenta de cliente en `cuenta.html`; el rol de administrador solo lo asigna otro administrador.
 
 ## Comandos (en `backend/`)
@@ -97,7 +83,6 @@ cuenta de cliente en `cuenta.html`; el rol de administrador solo lo asigna otro 
 | `npm run verify:nosql` | Ejecuta las 13 consultas en SQL y en MongoDB sobre los mismos datos y comprueba que dan lo mismo (necesita Node 22.5 o superior y usa una base de pruebas) |
 | `npm run docs:mongosh` | Regenera los scripts de `database/mongodb/` y `docs/CONSULTAS_NOSQL.md` desde el código |
 | `npm run docs:validar` | Comprueba que los documentos JSON de `docs/MODELO_NOSQL.md` son válidos, cumplen el esquema y son los mismos que carga `npm run seed` (no necesita MongoDB) |
->>>>>>> f059cb4 (Avance numero 2)
 
 ## Estructura del repositorio
 
@@ -132,17 +117,8 @@ poke-platform-tcg/
 └── render.yaml              # Blueprint de Render
 ```
 
-<<<<<<< HEAD
-`cuenta.html` permite **crear una cuenta** (nombre, email, dirección) y
-**"iniciar sesión"** buscando esa cuenta por email — la sesión se guarda en
-el navegador (`localStorage`) y el checkout la usa automáticamente para
-pre-seleccionar al cliente. **No hay contraseña ni cifrado**: es
-intencionalmente simple porque el foco de la Etapa 1 es el modelo de datos
-y las transacciones SQL, no un sistema de autenticación.
-=======
 Los scripts de `database/mongodb/` y `docs/CONSULTAS_NOSQL.md` **se generan desde el código**
 (`npm run docs:mongosh`), así que no se editan a mano.
->>>>>>> f059cb4 (Avance numero 2)
 
 ## Documentación
 

@@ -113,8 +113,8 @@ curl "$BASE/api/auth/me" -H "Authorization: Bearer $TOKEN"
 > escapadas para el JSON, o importa las peticiones en Postman o Thunder Client.
 
 Las cuentas de ejemplo (`npm run seed`) son `valentina.rojas@mail.com` / `Cliente123!` (cliente) y
-`etienne.admin@mokatcg.cl` / `Admin123!` (administrador). **Son solo para desarrollo:** en un
-despliegue real se cambian con las variables `ADMIN_PASSWORD` y `DEMO_PASSWORD`.
+`admin@gmail.com` / `1234` (administrador). **Son solo para desarrollo:** en un
+despliegue real se cambian con las variables `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `DEMO_PASSWORD`.
 
 ---
 
@@ -826,7 +826,7 @@ BASE=http://localhost:3000
 TOKEN=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json" \
   -d '{"email":"valentina.rojas@mail.com","password":"Cliente123!"}' | jq -r .token)
 TOKEN_ADMIN=$(curl -s -X POST "$BASE/api/auth/login" -H "Content-Type: application/json" \
-  -d '{"email":"etienne.admin@mokatcg.cl","password":"Admin123!"}' | jq -r .token)
+  -d '{"email":"admin@gmail.com","password":"1234"}' | jq -r .token)
 ```
 
 ### 5.1 Salud
@@ -2027,7 +2027,8 @@ Para no sorprender a quien use o evalúe la API:
 | `JWT_SECRET` | En producción | secreto fijo solo para desarrollo | Clave con la que se firman los tokens (en producción: mínimo 16 caracteres y distinta del valor de ejemplo, o el servidor no arranca) |
 | `JWT_EXPIRES_IN` | No | `2h` | Vigencia del token |
 | `BCRYPT_ROUNDS` | No | `10` | Costo del hash de contraseñas |
-| `ADMIN_PASSWORD` | No | `Admin123!` | Contraseña de la cuenta administradora de ejemplo |
+| `ADMIN_EMAIL` | No | `admin@gmail.com` | Correo de la cuenta administradora de ejemplo |
+| `ADMIN_PASSWORD` | No | `1234` | Contraseña de la cuenta administradora de ejemplo |
 | `DEMO_PASSWORD` | No | `Cliente123!` | Contraseña de la cuenta cliente de ejemplo |
 | `AUTO_SEED` | No | `true` | Si la base está vacía al arrancar, carga los datos de ejemplo |
 | `CORS_ORIGIN` | No | vacío (cualquier origen) | Orígenes permitidos, separados por coma |

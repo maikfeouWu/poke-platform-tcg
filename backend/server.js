@@ -6,6 +6,7 @@
 const config = require('./config');
 const { conectar, cerrar } = require('./db');
 const { sembrarSiVacio } = require('./seed/sembrar');
+const { sincronizarAdmin } = require('./seed/admin');
 const { crearApp } = require('./app');
 
 async function main() {
@@ -19,6 +20,17 @@ async function main() {
   }
 
   if (config.autoSeed) await sembrarSiVacio();
+
+  // ADMIN_SYNC=true: deja la cuenta administradora con ADMIN_EMAIL y ADMIN_PASSWORD en este arranque
+  // (sirve para cambiarlas en una base que ya tiene datos, sin correr comandos; ver DEPLOY.md).
+  if (process.env.ADMIN_SYNC === 'true') {
+    try {
+      const r = await sincronizarAdmin({ email: config.seedAdminEmail, password: config.seedAdminPassword });
+      console.log(`[admin] Cuenta administradora sincronizada: ${r.email} (id ${r.id}). Quita ADMIN_SYNC cuando ya no la necesites.`);
+    } catch (err) {
+      console.error('[admin] No se pudo sincronizar la cuenta administradora:', err.message);
+    }
+  }
 
   const app = crearApp();
   const server = app.listen(config.port, () => {

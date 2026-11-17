@@ -25,7 +25,9 @@ const config = {
 
   // Datos de ejemplo
   autoSeed: process.env.AUTO_SEED !== 'false',
-  seedAdminPassword: process.env.ADMIN_PASSWORD || 'Admin123!',
+  // Cuenta administradora de los datos de ejemplo (ADMIN_EMAIL y ADMIN_PASSWORD).
+  seedAdminEmail: (process.env.ADMIN_EMAIL || 'admin@gmail.com').trim().toLowerCase(),
+  seedAdminPassword: process.env.ADMIN_PASSWORD || '1234',
   seedClientPassword: process.env.DEMO_PASSWORD || 'Cliente123!',
 
   // CORS: lista separada por comas; vacío = cualquier origen (la API usa
@@ -56,6 +58,10 @@ const config = {
 function fatal(msg) {
   console.error(`\n[config] ${msg}\n`);
   process.exit(1);
+}
+
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.seedAdminEmail) || config.seedAdminEmail.length > 160) {
+  fatal('ADMIN_EMAIL no tiene un formato de email válido (por ejemplo: admin@mitienda.cl).');
 }
 
 // Valores de ejemplo que NO deben usarse en producción (están publicados en el repositorio)

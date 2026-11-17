@@ -67,7 +67,8 @@ Abre `http://localhost:3000`. Si funciona, el despliegue en Render va a funciona
    | Variable | Qué poner |
    |----------|-----------|
    | `MONGODB_URI` | La cadena de conexión de Atlas del paso 1 (con la contraseña ya puesta) |
-   | `ADMIN_PASSWORD` | La contraseña que tendrá la cuenta administradora `etienne.admin@mokatcg.cl`. Elige una propia; no uses la de ejemplo |
+   | `ADMIN_EMAIL` | El correo con el que entrará el administrador (por ejemplo `admin@mitienda.cl`) |
+   | `ADMIN_PASSWORD` | La contraseña de esa cuenta. Elige una propia (mínimo 8 caracteres); no uses la de ejemplo |
 
    (`JWT_SECRET` lo genera Render solo, y `NODE_ENV=production` ya viene en el archivo.)
 5. Pulsa **Apply**. Render instala las dependencias (`npm install`) y arranca el servidor.
@@ -86,7 +87,9 @@ tabla de abajo.
 | `NODE_ENV` | Sí | `production` (activa las exigencias de seguridad y `trust proxy`) |
 | `MONGODB_URI` | Sí | Cadena de conexión de Atlas |
 | `JWT_SECRET` | Sí | Texto largo y aleatorio (mínimo 16 caracteres). Si falta, el servidor **no arranca** |
-| `ADMIN_PASSWORD` | Recomendada | Contraseña de la cuenta administradora de ejemplo (si no, queda `Admin123!`, que es pública) |
+| `ADMIN_EMAIL` | Recomendada | Correo de la cuenta administradora (si no, queda `admin@gmail.com`) |
+| `ADMIN_PASSWORD` | Recomendada | Contraseña de la cuenta administradora (si no, queda `1234`, que es pública y muy débil: cámbiala después de la presentación) |
+| `ADMIN_SYNC` | Opcional | `true` hace que, en ese arranque, la cuenta administradora quede con `ADMIN_EMAIL` y `ADMIN_PASSWORD` aunque la base ya tenga datos. Úsala una vez y luego bórrala |
 | `DEMO_PASSWORD` | Opcional | Contraseña de la cuenta cliente de ejemplo `valentina.rojas@mail.com` (por defecto `Cliente123!`) |
 | `MONGODB_DB` | Opcional | Nombre de la base (por defecto `moka_tcg`) |
 | `AUTO_SEED` | Opcional | `true` (por defecto): si la base está vacía al arrancar, carga los datos de ejemplo. Un redespliegue **nunca** pisa datos existentes |
@@ -107,7 +110,7 @@ Detalle de todas las variables: [docs/API.md, sección 8.5](docs/API.md#85-varia
    Si dice `"base_de_datos":"sin conexión"` (y el código es `503`), revisa `MONGODB_URI` y el
    *Network Access* de Atlas (ver "Problemas frecuentes").
 2. Abre la raíz `https://<tu-servicio>.onrender.com/`: debe cargar el catálogo con productos.
-3. Inicia sesión en `/cuenta.html` con `etienne.admin@mokatcg.cl` y la `ADMIN_PASSWORD` que elegiste,
+3. Inicia sesión en `/cuenta.html` con el `ADMIN_EMAIL` y la `ADMIN_PASSWORD` que elegiste,
    y entra a `/admin.html`.
 4. (Opcional) Corre la prueba de humo completa contra el sitio en línea desde tu computador:
 
@@ -136,6 +139,38 @@ Detalle de todas las variables: [docs/API.md, sección 8.5](docs/API.md#85-varia
 
 ---
 
+## Cambiar el correo o la contraseña del administrador
+
+La cuenta administradora se crea **una sola vez**, en el primer arranque con la base vacía, con el
+`ADMIN_EMAIL` y la `ADMIN_PASSWORD` de ese momento. Cambiar esas variables en Render después **no**
+modifica la cuenta que ya existe. Hay dos formas de cambiarla:
+
+**A. Con un comando, desde tu computador y contra la base de Atlas:**
+
+```bash
+cd backend
+npm install        # solo la primera vez
+MONGODB_URI='mongodb+srv://...' ADMIN_EMAIL=admin@mitienda.cl ADMIN_PASSWORD='una-clave-larga' npm run admin:set
+```
+
+En PowerShell: `$env:MONGODB_URI='...'; $env:ADMIN_EMAIL='admin@mitienda.cl'; $env:ADMIN_PASSWORD='una-clave-larga'; npm run admin:set`.
+Si defines solo `ADMIN_EMAIL` cambia solo el correo, y si defines solo `ADMIN_PASSWORD` cambia solo la
+contraseña. La contraseña necesita al menos 8 caracteres y no puede ser la de ejemplo. Después,
+actualiza también `ADMIN_EMAIL` y `ADMIN_PASSWORD` en Render para que coincidan con la cuenta real.
+
+**B. Sin comandos, con una variable en Render:** en el servicio, *Environment*, define `ADMIN_EMAIL`
+y `ADMIN_PASSWORD` con los datos nuevos y agrega `ADMIN_SYNC` = `true`; Render reinicia el servicio y en
+el log aparece «Cuenta administradora sincronizada». Después **borra `ADMIN_SYNC`**: mientras exista,
+cada arranque vuelve a dejar la cuenta con esos valores. (Esta vía acepta cualquier contraseña, también
+una corta; por el comando se exige un mínimo de 8 caracteres, salvo que agregues `--permitir-clave-corta`.)
+
+**C. Sin comandos, desde el panel:** entra a `/admin.html` como administrador, en *Mantener Usuarios*
+crea un usuario con rol *administrador* y el correo y la contraseña que quieras, cierra sesión, entra con
+la cuenta nueva y elimina la antigua (un administrador no puede eliminar su propia cuenta, ni una cuenta
+que tenga pedidos).
+
+---
+
 ## Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
@@ -145,7 +180,7 @@ Detalle de todas las variables: [docs/API.md, sección 8.5](docs/API.md#85-varia
 | Log: `bad auth` o `Authentication failed` | Usuario o contraseña incorrectos en `MONGODB_URI` | Revisa el usuario de **Database Access** y que la contraseña esté bien puesta (y codificada si tiene símbolos) |
 | Log: `[db] No se pudo aplicar el validador…` | El usuario de la base no tiene permiso `collMod` (solo ocurre si las colecciones ya existían) | No es grave: la API valida igualmente cada dato antes de escribir. Para evitarlo, crea el usuario con el rol *Atlas admin* |
 | Entro al sitio pero el catálogo sale vacío | La base ya tenía datos, o `AUTO_SEED=false` | Los datos de ejemplo solo se cargan en una base **vacía**. Carga los de ejemplo con `npm run seed` (o `npm run seed:reset` para borrar y recargar) apuntando a Atlas |
-| Login del administrador responde `401` | La clave no es la de `ADMIN_PASSWORD` (la cuenta se creó con la clave vigente en el **primer** arranque) | Usa esa clave, o corre `npm run seed:reset` con la `ADMIN_PASSWORD` correcta |
+| Login del administrador responde `401` | El correo o la clave no son los de `ADMIN_EMAIL` / `ADMIN_PASSWORD` (la cuenta se creó con los valores vigentes en el **primer** arranque) | Usa esos datos, o cámbialos con `npm run admin:set` (ver «Cambiar el correo o la contraseña del administrador») |
 | `429 Demasiados intentos` al probar | Límite de 10 intentos de login fallidos por IP cada 15 minutos | Espera 15 minutos |
 | El navegador dice que la API "no responde" justo después de dejar la página abierta un rato | Render había suspendido el servicio | Espera unos segundos y recarga |
 

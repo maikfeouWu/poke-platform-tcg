@@ -12,8 +12,8 @@
 // Requiere Node 18+ (usa fetch nativo). Sale con código 1 si algo falla.
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'etienne.admin@mokatcg.cl';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin123!';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@gmail.com';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';
 
 let pasaron = 0;
 const fallaron = [];
