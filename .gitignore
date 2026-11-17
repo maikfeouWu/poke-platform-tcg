@@ -10,3 +10,6 @@ node_modules/
 # Etapa 1 (SQLite): la base local ya no se usa; se ignora por si queda una copia
 backend/data/*.db
 backend/data/*.db-journal
+
+# Fotos subidas con STORAGE_PROVIDER=local (en producción van a un bucket)
+backend/uploads/

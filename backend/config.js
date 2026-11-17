@@ -49,6 +49,29 @@ const config = {
     unidadesPorItem: 99,
     paginaMax: 500,
     paginaDefecto: 200,
+    // Fotos: 1 MB por archivo (la tarjeta del escenario usa 500 KB) y 60 subidas por hora por IP.
+    fotoMaxBytes: 1_000_000,
+    fotosVentanaMs: 60 * 60 * 1000,
+    fotosMaxPorVentana: 60,
+  },
+
+  // Almacenamiento de fotos de productos (Entrega 3, ver docs/ALMACENAMIENTO_FOTOS.md).
+  //   STORAGE_PROVIDER=local  carpeta backend/uploads (desarrollo, pruebas)
+  //   STORAGE_PROVIDER=s3     Cloudflare R2 / Amazon S3 / Backblaze B2 (API compatible con S3)
+  almacenamiento: {
+    proveedor: (process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase(),
+    dirLocal: process.env.STORAGE_LOCAL_DIR || path.join(__dirname, 'uploads'),
+    // URL pública desde la que el navegador baja las fotos (dominio del bucket o r2.dev).
+    urlPublica: (process.env.STORAGE_PUBLIC_URL || '').trim(),
+    s3: {
+      endpoint: (process.env.STORAGE_S3_ENDPOINT || '').trim(),
+      bucket: (process.env.STORAGE_S3_BUCKET || '').trim(),
+      region: (process.env.STORAGE_S3_REGION || 'auto').trim(),
+      accessKeyId: process.env.STORAGE_S3_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.STORAGE_S3_SECRET_ACCESS_KEY || '',
+      // true: https://endpoint/bucket/clave (R2, B2, MinIO)  |  false: https://bucket.endpoint/clave (Amazon S3)
+      estiloRuta: process.env.STORAGE_S3_PATH_STYLE !== 'false',
+    },
   },
 
   // Costo de envío calculado en el servidor (CLP). El frontend solo lo muestra.
@@ -64,6 +87,10 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.seedAdminEmail) || config.seedAdmi
   fatal('ADMIN_EMAIL no tiene un formato de email válido (por ejemplo: admin@mitienda.cl).');
 }
 
+if (!['local', 's3'].includes(config.almacenamiento.proveedor)) {
+  fatal('STORAGE_PROVIDER debe ser "local" o "s3".');
+}
+
 // Valores de ejemplo que NO deben usarse en producción (están publicados en el repositorio)
 const SECRETOS_DE_EJEMPLO = ['cambia-esto-por-un-secreto-largo-y-aleatorio', 'secreto-solo-para-desarrollo-local'];
 
@@ -73,6 +100,16 @@ if (isProd) {
   if (config.jwtSecret.length < 16) fatal('JWT_SECRET es demasiado corto: usa al menos 16 caracteres (idealmente 48+ aleatorios).');
   if (SECRETOS_DE_EJEMPLO.includes(config.jwtSecret)) {
     fatal('JWT_SECRET tiene el valor de ejemplo del repositorio: cualquiera podría falsificar tokens. Genera uno propio con\n  node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"');
+  }
+  if (config.almacenamiento.proveedor === 's3') {
+    const a = config.almacenamiento;
+    const faltan = [
+      ['STORAGE_S3_ENDPOINT', a.s3.endpoint], ['STORAGE_S3_BUCKET', a.s3.bucket], ['STORAGE_S3_ACCESS_KEY_ID', a.s3.accessKeyId],
+      ['STORAGE_S3_SECRET_ACCESS_KEY', a.s3.secretAccessKey], ['STORAGE_PUBLIC_URL', a.urlPublica],
+    ].filter(([, v]) => !v).map(([k]) => k);
+    if (faltan.length) fatal(`STORAGE_PROVIDER=s3 necesita estas variables de entorno: ${faltan.join(', ')}.`);
+  } else {
+    console.warn('\n[config] STORAGE_PROVIDER=local: las fotos subidas se guardan en el disco del servidor y en Render se pierden en cada despliegue. Para producción usa STORAGE_PROVIDER=s3 (ver DEPLOY.md).\n');
   }
   if (config.autoSeed && !process.env.ADMIN_PASSWORD) {
     console.warn('\n[config] ADMIN_PASSWORD no está definida: si se cargan los datos de ejemplo, la cuenta administradora quedará con la clave pública de ejemplo. Defínela en las variables de entorno.\n');
