@@ -1,0 +1,52 @@
+% GENERADO por backend/scripts/control3-calcular.js — no editar a mano.
+\newcommand{\TablaCarga}{
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+\toprule
+\textbf{Magnitud} & \textbf{Base sin miniaturas} & \textbf{Base con miniaturas} & \textbf{Variante sin} & \textbf{Variante con} \\
+\midrule
+Cartas en el catálogo & 6.000 & 6.000 & 60.000 & 60.000 \\
+Fotos originales (500 KB) & 12.000 & 12.000 & 120.000 & 120.000 \\
+GB almacenados & 6,00 & 6,24 & 60,00 & 62,40 \\
+MB por sesión & 40,00 & 6,88 & 40,00 & 6,88 \\
+Sesiones al mes & 14.800 & 14.800 & 14.800 & 14.800 \\
+GB transferidos al mes & 592,0 & 101,8 & 592,0 & 101,8 \\
+Lecturas (GET) al mes & 1.184.000 & 1.184.000 & 1.184.000 & 1.184.000 \\
+Escrituras (PUT) al mes & 600 & 900 & 6.000 & 9.000 \\
+GB el día de lanzamiento & 128,0 & 22,0 & 128,0 & 22,0 \\
+Pico: lecturas por segundo & 17,8 & 17,8 & 17,8 & 17,8 \\
+Pico: Mbit/s & 71,1 & 12,2 & 71,1 & 12,2 \\
+\bottomrule
+\end{tabularx}
+}
+
+\newcommand{\TablaCostos}{
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+\toprule
+\textbf{Alternativa (USD al mes)} & \textbf{Base sin min.} & \textbf{Base con min.} & \textbf{Variante sin} & \textbf{Variante con} \\
+\midrule
+Propio: archivos en el disco del backend (Render) & 90,55 & 17,02 & 103,05 & 32,02 \\
+Amazon S3 (Estándar, us-east-1) & 44,89 & 0,79 & 46,16 & 2,12 \\
+Cloudflare R2 (Estándar) & 0,00 & 0,00 & 0,75 & 0,79 \\
+Backblaze B2 & 5,74 & 0,83 & 4,47 & 0,36 \\
+Cloudinary (plan que cubra los créditos) & 249,00 & 99,00 & 549,00 & 99,00 \\
+\bottomrule
+\end{tabularx}
+}
+
+\newcommand{\TablaMatriz}{
+\begin{tabularx}{\textwidth}{@{}Xrccccc@{}}
+\toprule
+\textbf{Criterio} & \textbf{Peso} & \textbf{Propio} & \textbf{S3} & \textbf{R2} & \textbf{B2} & \textbf{Cloudinary} \\
+\midrule
+Costo mensual (con miniaturas, base y variante) & 25\% & 1 & 4 & 5 & 5 & 1 \\
+Previsibilidad del costo (sin miniaturas, base y variante) & 15\% & 1 & 1 & 5 & 3 & 1 \\
+Límites del plan gratuito & 15\% & 1 & 2 & 5 & 4 & 1 \\
+Integración con el stack (Node, Express, Render) & 10\% & 4 & 5 & 5 & 4 & 4 \\
+Seguridad & 15\% & 2 & 5 & 4 & 4 & 3 \\
+Dependencia del proveedor & 10\% & 3 & 4 & 4 & 4 & 1 \\
+Región y latencia (usuarios en Chile) & 10\% & 1 & 3 & 4 & 2 & 4 \\
+\midrule
+\textbf{Total ponderado (de 5)} & 100\% & \textbf{1,65} & \textbf{3,40} & \textbf{4,65} & \textbf{3,90} & \textbf{1,90} \\
+\bottomrule
+\end{tabularx}
+}

@@ -1,0 +1,30 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "clusterBkg": "#F7F2FC", "clusterBorder": "#B79AD9"}, "flowchart": {"useMaxWidth": false, "curve": "basis", "nodeSpacing": 40, "rankSpacing": 60}}}%%
+flowchart TB
+  U(["Navegador del cliente<br/>y del administrador"])
+
+  subgraph RENDER["Render · servicio web gratuito (oregon)"]
+    direction TB
+    FE["Frontend estático<br/>index · checkout · cuenta · admin<br/>(HTML, CSS y JS)"]
+    BE["Backend Node.js + Express<br/>API REST /api (23 endpoints)<br/>servicios/almacenamiento.js"]
+    FE --- BE
+  end
+
+  subgraph ATLAS["MongoDB Atlas · clúster gratuito M0"]
+    NOSQL[("Base NoSQL moka_tcg<br/>usuarios · productos · ordenes<br/>expansiones · counters")]
+  end
+
+  subgraph LOCAL["Solo repositorio y pruebas (no se despliega)"]
+    SQL[("Base relacional (Etapa 1)<br/>database/relacional/*.sql<br/>SQLite en npm run verify:nosql")]
+  end
+
+  subgraph CF["Cloudflare R2 · servicio adicional"]
+    R2[("Bucket moka-fotos<br/>anverso, reverso y miniaturas")]
+    CDN["Dominio público del bucket<br/>(caché de Cloudflare)"]
+    R2 --- CDN
+  end
+
+  U -->|"1 · HTTPS: páginas y API"| FE
+  U -->|"2 · HTTPS: fotos"| CDN
+  BE -->|"3 · driver MongoDB (TLS)"| NOSQL
+  BE -->|"4 · PUT / DELETE firmados (SigV4)<br/>solo al subir o quitar fotos"| R2
+  SQL -. "comparación de resultados<br/>(verify:nosql)" .- BE

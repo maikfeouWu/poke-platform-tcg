@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage[table]{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{fvextra}
+\usepackage{needspace}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash\sloppy}p{#1}}
+\definecolor{pokeRed}{RGB}{204, 0, 0}
+\definecolor{pokeBlue}{RGB}{42, 117, 187}
+\definecolor{pokeDarkBlue}{RGB}{27, 53, 94}
+\hypersetup{colorlinks=true, linkcolor=pokeDarkBlue, urlcolor=pokeBlue, citecolor=pokeRed}
+
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small \textbf{Moka Tcg} | Control 3 --- Servicios en la nube}
+\fancyhead[R]{\small Etienne Araya Cisternas}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{pokeDarkBlue}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\normalfont\large\bfseries\color{pokeBlue}}{\thesubsection}{1em}{}
+\emergencystretch=3em
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{4pt}
+\newcommand{\hdr}[1]{\textbf{\textcolor{white}{#1}}}
+\newcommand{\usd}[1]{\mbox{USD~#1}}
+
+\input{tablas.tex}
+
+\title{
+    \vspace{-1.5cm}
+    \textbf{\Huge Moka Tcg}\\[0.2cm]
+    \large Plataforma de comercio electrónico para Pokémon TCG\\[0.2cm]
+    \large \textit{Control 3 --- Selección de un servicio en la nube (ICI 324)}
+}
+\author{\textbf{Integrante:} Etienne Araya Cisternas}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\noindent\textbf{Necesidad elegida: 1 --- Fotos de producto.} Servicio adicional: almacenamiento de objetos con \textbf{Cloudflare R2}, encapsulado en un solo módulo del backend (\texttt{backend/servicios/almacenamiento.js}). Todas las cifras de este informe salen de la tarjeta del escenario (Tabla~\ref{tab:tarjeta}) o de los supuestos escritos en la Sección~\ref{sec:carga}; se pueden recalcular con \texttt{cd backend \&\& npm run control3:calcular}, que además genera las tablas de este documento (\texttt{docs/control3/tablas.tex}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}Xl@{}}
+\toprule
+\textbf{Dato de la tarjeta} & \textbf{Valor} \\ \midrule
+Usuarios registrados / activos por día & 3.000 / 400 \\
+Día de lanzamiento de una expansión & carga $\times 8$ \\
+Catálogo de cartas sueltas & 6.000 cartas $\times$ 2 fotos (anverso y reverso) $\times$ 500 KB \\
+Presupuesto del servicio (sin hosting) & \usd{15} al mes \\
+Variante & la tienda asociada publica su stock: el catálogo crece $\times 10$ \\
+\bottomrule
+\end{tabularx}
+\caption{Datos de la tarjeta del escenario usados en el informe.}\label{tab:tarjeta}
+\end{table}
+
+% =====================================================================
+\section{Arquitectura de despliegue}\label{sec:arquitectura}
+% =====================================================================
+La Figura~\ref{fig:arq} muestra las piezas del sistema. El navegador pide las páginas y la API al servicio de Render (flecha 1) y baja las \textbf{fotos directo del bucket} (flecha 2): las imágenes no pasan por el backend, que solo escribe en el bucket cuando un administrador sube o quita una foto (flecha 4).
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.70\textheight]{img/arquitectura_tb.png}
+\caption{Arquitectura de despliegue (fuente editable: \texttt{docs/diagramas/arquitectura\_despliegue.mmd}).}\label{fig:arq}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+\textbf{Pieza} & \textbf{Dónde corre} & \textbf{Justificación breve} \\ \midrule
+Frontend (HTML, CSS y JS) & Render, servido por el mismo Express & Son 4 páginas estáticas; un solo servicio evita CORS y un segundo hosting. \\
+Backend (Node.js + Express) & Render, plan gratuito (región Oregon) & Despliegue automático desde GitHub con \texttt{render.yaml}; sin costo y sin tarjeta, adecuado para un proyecto académico. \\
+BD NoSQL & MongoDB Atlas, clúster M0 (512 MB) & Es la base de la aplicación desde la Etapa 2 (usuarios, productos, órdenes). Datos persistentes aunque Render reinicie. \\
+BD relacional & No se despliega: \texttt{database/relacional/*.sql} y SQLite en \texttt{npm run verify:nosql} & Es el modelo de la Etapa 1. Se conserva como referencia y para comprobar que las 13 consultas NoSQL dan los mismos resultados que las SQL. \\
+Servicio adicional & Cloudflare R2 (almacenamiento de objetos, API compatible con S3) & Guarda las fotos. Se eligió en la Sección~\ref{sec:decision}. \\
+\bottomrule
+\end{tabularx}
+\caption{Piezas del despliegue.}
+\end{table}
+
+\textbf{Por qué las fotos no van en MongoDB ni en el disco de Render.} Las 12.000 fotos pesan 6 GB (Sección~\ref{sec:carga}), más de once veces el espacio del clúster M0 (512 MB); y el disco del servicio gratuito de Render se borra en cada despliegue. Por eso las fotos necesitan un servicio propio, y en MongoDB solo se guardan sus URL.
+
+% =====================================================================
+\section{Necesidad elegida}\label{sec:necesidad}
+% =====================================================================
+\subsection{Cuál y qué requerimientos la originan}
+Se elige la \textbf{necesidad 1: almacenar y servir las fotos del catálogo}. Nace de estos requerimientos del informe (Etapa 2):
+
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{RF2} (ficha del producto con imagen) y \textbf{RF3} (miniatura de cada producto en el carrito): el cliente compra cartas sueltas mirando su foto; el estado de una carta se juzga con anverso y reverso.
+    \item \textbf{RF9} (asociar una imagen a cada producto): hasta la Etapa 2 solo existía un campo de URL escrito a mano; el sistema no sabe guardar una foto.
+    \item \textbf{RNF3} (rendimiento del catálogo) y \textbf{RNF6} (disponibilidad en lanzamientos): el catálogo es la página con más tráfico y la carga se multiplica por 8 el día de un lanzamiento.
+\end{itemize}
+
+\subsection{Por qué esta y no las otras dos}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Es la única con un problema técnico que no se resuelve dentro del stack actual.} Los 6 GB de fotos no caben en Atlas M0 (512 MB) y se pierden si van al disco de Render. Las otras dos necesidades se pueden cubrir sin cambiar la arquitectura.
+    \item \textbf{Correo de confirmación (necesidad 2):} 1.200 pedidos al mes son 40 al día, un correo cada 36 minutos en promedio. El pedido ya queda guardado y confirmado en la base antes de enviar el correo, de modo que un fallo del correo no pierde la compra y se puede reintentar. Es de bajo volumen y bajo riesgo.
+    \item \textbf{Aviso de reposición (necesidad 3):} ningún requerimiento actual lo pide (no existe la suscripción a un producto) y su volumen es menor que el de la necesidad 2. Sería una funcionalidad nueva, no la corrección de una falta de lo ya pedido.
+\end{itemize}
+
+\subsection{Consecuencia si no se cubre}
+Sin un servicio de fotos, el catálogo depende de enlaces externos que se pueden romper sin aviso (RF2 y RF9 incumplidos en la práctica), o las fotos se guardan en un lugar que las pierde. En un lanzamiento, el servidor que además atiende la API tendría que enviar hasta 128~GB en un día si cada tarjeta bajara la foto completa (Tabla~\ref{tab:carga}), con lo que se caen la API y las compras, no solo las imágenes.
+
+% =====================================================================
+\section{Estimación de carga}\label{sec:carga}
+% =====================================================================
+\subsection{Supuestos}
+Los supuestos son míos; la tarjeta no los entrega. Están en el código de la calculadora (\texttt{SUPUESTOS}) y cambiar uno es editar un número y volver a ejecutarla.
+
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item 1 GB = 1.000 MB (igual que en el ejemplo del enunciado: $6.000 \times 2 \times 0{,}5$ MB $=$ 6 GB).
+    \item Un mes tiene 30 días; \textbf{29 días normales} y \textbf{1 día de lanzamiento} (peor mes).
+    \item Cada usuario activo hace \textbf{1 sesión al día}: 400 sesiones en un día normal y $400 \times 8 = 3.200$ el día de lanzamiento. Sesiones al mes: $29 \times 400 + 3.200 = 14.800$.
+    \item En una sesión el usuario ve \textbf{3 páginas del listado} (el catálogo muestra 24 tarjetas por página y un botón «Cargar más»): 72 fotos de tarjeta. Además abre \textbf{4 fichas} y en cada una baja anverso y reverso: 8 fotos completas. Total: \textbf{80 lecturas por sesión}.
+    \item \textbf{Escenario sin optimizar:} las tarjetas del listado bajan la foto original de 500 KB. \textbf{Escenario con miniaturas} (lo que implementa el proyecto): las tarjetas bajan una miniatura WebP de 300 px de unos \textbf{40 KB}. La prueba con una imagen de ruido (peor caso para la compresión) dio 38,7 KB.
+    \item Cada mes se agregan o cambian fotos del \textbf{5\,\% del catálogo}. Cada carta nueva escribe 2 originales (y 1 miniatura en el escenario con miniaturas).
+    \item El tráfico del día de lanzamiento se concentra en \textbf{4 horas}.
+    \item Las lecturas de fotos son solicitudes \texttt{GET} al bucket; las escrituras son \texttt{PUT}.
+\end{enumerate}
+
+\subsection{Cálculo}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Almacenamiento:} $6.000 \times 2 \times 500$ KB $=$ 6~GB; con miniaturas $+\,6.000 \times 40$ KB $=$ 0,24~GB, es decir 6,24~GB. Variante ($\times 10$): 60~GB y 62,4~GB.
+    \item \textbf{MB por sesión:} sin optimizar $72 \times 0{,}5 + 8 \times 0{,}5 = 40$~MB; con miniaturas $72 \times 0{,}04 + 8 \times 0{,}5 = 6{,}88$~MB.
+    \item \textbf{Transferencia al mes:} $14.800 \times 40 / 1.000 = 592$~GB sin optimizar; $14.800 \times 6{,}88 / 1.000 = 101{,}8$~GB con miniaturas. \textbf{No cambia con la variante}: el usuario sigue viendo 80 fotos por sesión aunque el catálogo sea 10 veces más grande.
+    \item \textbf{Lecturas al mes:} $14.800 \times 80 = 1.184.000$.
+    \item \textbf{Escrituras al mes:} $6.000 \times 5\,\% = 300$ cartas nuevas $\Rightarrow$ 600 \texttt{PUT} (900 con miniaturas); variante: 6.000 y 9.000.
+    \item \textbf{Pico (día de lanzamiento):} $3.200 \times 80 / (4 \times 3.600) = 17{,}8$ lecturas por segundo; $3.200 \times 40$~MB $=$ 128~GB ese día sin optimizar ($= 71$ Mbit/s sostenidos) o 22~GB con miniaturas ($= 12$ Mbit/s).
+\end{itemize}
+
+\begin{table}[H]
+\centering\footnotesize
+\TablaCarga
+\caption{Estimación de carga mensual y de pico (generada por \texttt{control3-calcular.js}).}\label{tab:carga}
+\end{table}
+
+% =====================================================================
+\section{Alternativas y matriz de decisión}\label{sec:alternativas}
+% =====================================================================
+\subsection{Alternativas}
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Propio (sin servicio externo):} guardar los archivos en un disco del backend en Render y servirlos con Express. Es el proveedor \texttt{local} del código.
+    \item \textbf{Amazon S3} (clase Estándar).
+    \item \textbf{Cloudflare R2} (clase Estándar).
+    \item \textbf{Backblaze B2.}
+    \item \textbf{Cloudinary} (gestión de imágenes con transformación y entrega integradas).
+\end{enumerate}
+
+\subsection{Criterios y pesos (definidos antes de puntuar)}
+Se escribieron antes de calcular costos. Los cinco primeros son los mínimos del enunciado (el costo se divide en dos); los otros dos se agregan por ser relevantes para este caso. Cada criterio se puntúa de 1 (malo) a 5 (muy bueno).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}rX@{}}
+\toprule
+\textbf{Criterio} & \textbf{Peso} & \textbf{Por qué ese peso} \\ \midrule
+Costo mensual (con miniaturas; base y variante) & 25\,\% & El presupuesto de \usd{15} es la restricción más dura de la tarjeta. \\
+Previsibilidad del costo (sin miniaturas; base y variante) & 15\,\% & Si la optimización falla o se desactiva, ¿se dispara la cuenta? Es el riesgo del día de lanzamiento. \\
+Límites del plan gratuito & 15\,\% & Un proyecto sin ingresos debe poder funcionar sin pagar. \\
+Seguridad & 15\,\% & Se suben archivos de usuarios con rol administrador y se guardan credenciales del servicio. \\
+Integración con el stack (Node, Express, Render) & 10\,\% & Pesa menos porque las cuatro alternativas externas se integran con poco código. \\
+Dependencia del proveedor & 10\,\% & Importa por el requisito de poder cambiar sin reescribir la aplicación. \\
+Región y latencia (usuarios en Chile) & 10\,\% & Las fotos son lo más pesado de cada página, pero la entrega con caché es secundaria al costo. \\
+\bottomrule
+\end{tabularx}
+\caption{Criterios y pesos (suman 100\,\%).}
+\end{table}
+
+\textbf{Regla de los dos criterios de costo} (objetiva, no a gusto): se toma el peor costo mensual entre el escenario base y la variante, y se puntúa 5 si es $\le$ \usd{2}, 4 si $\le$ \usd{5}, 3 si $\le$ \usd{15} (el presupuesto), 2 si $\le$ \usd{30} y 1 si es mayor.
+
+\subsection{Costo mensual de cada alternativa}
+Calculado con los precios de las páginas oficiales de cada proveedor, consultadas el 16 de noviembre de 2026 (Tabla~\ref{tab:precios}); la columna «con miniaturas» es lo que se implementó.
+
+\begin{table}[H]
+\centering\footnotesize
+\TablaCostos
+\caption{Costo mensual estimado en USD, sin contar el hosting. Presupuesto: \usd{15}.}\label{tab:costos}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{9.2cm}X@{}}
+\toprule
+\textbf{Alternativa} & \textbf{Precios y límites usados} & \textbf{Fuente} \\ \midrule
+Propio (Render) & Disco persistente \usd{0,25} por GB al mes (en bloques de 10 GB); salida: 5 GB incluidos y \usd{0,15} por GB adicional. & render.com/pricing y render.com/docs/outbound-bandwidth \\
+Amazon S3 & Almacenamiento \usd{0,023}/GB; \texttt{PUT} \usd{0,005} y \texttt{GET} \usd{0,0004} por mil; salida a internet: 100 GB gratis al mes y luego \usd{0,09}/GB. & aws.amazon.com/s3/pricing \\
+Cloudflare R2 & \usd{0,015}/GB; 10 GB gratis; Clase A (escritura) \usd{4,50} por millón con 1 millón gratis; Clase B (lectura) \usd{0,36} por millón con 10 millones gratis; \textbf{salida de datos gratuita}. & developers.cloudflare.com/r2/pricing \\
+Backblaze B2 & \usd{6,95} por TB al mes; 10 GB gratis; salida gratuita hasta 3 veces lo almacenado y luego \usd{0,01}/GB. & backblaze.com/cloud-storage/pricing \\
+Cloudinary & Planes por créditos (1 crédito = 1 GB almacenado, 1 GB entregado o 1.000 transformaciones): Free 25 créditos, Plus 225 por \usd{99}, Advanced 600 por \usd{249}, Advanced Extra 1.350 por \usd{549}. & cloudinary.com/documentation/pricing \\
+\bottomrule
+\end{tabularx}
+\caption{Precios oficiales usados (USD).}\label{tab:precios}
+\end{table}
+
+\textbf{Qué muestra la Tabla~\ref{tab:costos}.}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Propio} y \textbf{Cloudinary} superan el presupuesto en el escenario base sin miniaturas (\usd{90,55} y \usd{249}); el primero por la salida de datos (592 GB a \usd{0,15}), el segundo porque los 598 créditos obligan a un plan de pago. Con miniaturas, Cloudinary baja a \usd{99} (plan Plus) y el disco de Render a \usd{17,02} en el caso base y \usd{32,02} en la variante: ambos siguen sobre los \usd{15}. El disco persistente, además, exige un servicio de pago en Render.
+    \item \textbf{S3} cuesta \usd{0,79} con miniaturas, pero \usd{44,89} sin ellas: casi todo es salida de datos. Con miniaturas la transferencia (101,8~GB) apenas supera el cupo gratuito de 100~GB, es decir, el costo bajo depende de que la optimización funcione.
+    \item \textbf{B2} y \textbf{R2} quedan bajo \usd{6} en todos los casos. R2 cobra \usd{0} en el caso base porque 6,24~GB están bajo los 10~GB gratis, 1,2~millones de lecturas están bajo los 10~millones gratis y la salida no se cobra.
+    \item Un dato que parece raro: B2 en la variante sin miniaturas (\usd{4,47}) es menor que en el caso base (\usd{5,74}). No es un error: la salida gratuita de B2 es hasta 3 veces lo almacenado, y con 60~GB almacenados quedan 180~GB gratis en vez de 18~GB.
+\end{itemize}
+
+\subsection{Matriz de decisión}
+\begin{table}[H]
+\centering\footnotesize
+\TablaMatriz
+\caption{Matriz de decisión (puntaje de 1 a 5 por criterio; total ponderado sobre 5).}\label{tab:matriz}
+\end{table}
+
+\textbf{Justificación de los puntajes cualitativos.}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textit{Límites del plan gratuito.} R2 (5): 10 GB, 1 y 10 millones de operaciones y salida gratis, suficiente para el caso base completo. B2 (4): 10 GB gratis, pero la salida solo es gratis hasta 3 veces lo almacenado. S3 (2): solo 100 GB de salida gratis; el almacenamiento y las solicitudes se cobran desde el primer uso. Cloudinary (1): 25 créditos, y el caso base necesita 114. Propio (1): el disco persistente se paga desde el primer GB.
+    \item \textit{Integración con el stack.} R2, S3 y B2 usan la API de S3; el proyecto la implementa con firma SigV4 propia en unas 60 líneas, sin el SDK de AWS (más de 100 paquetes), por lo que las tres puntúan igual de bien en integración (S3 y R2 con 5; B2 con 4 por ser compatible con S3 sin ser el servicio de referencia del protocolo). Cloudinary (4) y Propio (4) se integran con poco código, pero Cloudinary exige su propio SDK o URL de transformación.
+    \item \textit{Seguridad.} S3 (5): IAM con permisos mínimos por bucket y registro de auditoría. R2 (4) y B2 (4): claves de API acotadas a un bucket y TLS. Cloudinary (3): una sola clave de cuenta con acceso amplio. Propio (2): los archivos subidos viven en el mismo proceso y disco que la API y las credenciales del backend.
+    \item \textit{Dependencia del proveedor.} R2, S3 y B2 (4): comparten el protocolo S3, así que migrar entre ellos es cambiar variables de entorno. Propio (3): sin proveedor externo, pero atado al disco de Render. Cloudinary (1): las URL de transformación y sus créditos son propietarios; salir exige rehacer cómo se piden las imágenes.
+    \item \textit{Región y latencia (Chile).} R2 (4) y Cloudinary (4): entrega con caché de CDN global. S3 (3): hay región São Paulo, pero sin CDN incluido y con otro precio; la tabla de costos usa la región de referencia de la página de precios. B2 (2): regiones en EE.\,UU. y Europa, sin CDN propio. Propio (1): un solo servidor sin caché.
+\end{itemize}
+
+% =====================================================================
+\section{Decisión y sensibilidad}\label{sec:decision}
+% =====================================================================
+\subsection{Decisión}
+Se elige \textbf{Cloudflare R2} (4,65 de 5), por sobre B2 (3,90), S3 (3,40), Cloudinary (1,90) y la opción propia (1,65). Gana en los criterios que más pesan: es la única que cuesta \usd{0} en el caso base con y sin miniaturas, tiene la mejor cobertura gratuita y no cobra la salida de datos, que es el costo dominante de este problema (Tabla~\ref{tab:costos}). Se implementa \textbf{con miniaturas}: no por costo (en R2 no cambian la cuenta) sino porque bajan de 40 a 6,88 MB lo que descarga cada sesión, lo que importa para el tiempo de carga del catálogo.
+
+\subsection{Se mantiene bajo la variante}
+Con el catálogo $\times 10$ (60.000 cartas, 120.000 fotos):
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item Almacenamiento: 62,4~GB $\Rightarrow$ $(62{,}4 - 10) \times \usd{0{,}015} = \usd{0{,}79}$ al mes.
+    \item Lecturas: siguen siendo 1.184.000 al mes, bajo los 10 millones gratis ($\usd{0}$). Escrituras: 9.000, bajo el millón gratis ($\usd{0}$). Salida: $\usd{0}$.
+    \item \textbf{Total: \usd{0,79} al mes}, el 5\,\% del presupuesto de \usd{15}. Sin miniaturas serían \usd{0,75}.
+\end{itemize}
+La variante es el único caso donde R2 deja de ser gratis, y solo por el almacenamiento sobre los 10~GB.
+
+\subsection{Umbral para cambiar y cómo se cambia}
+La decisión se debe volver a evaluar cuando ocurra alguno de estos hechos (valores de \texttt{calculos.json}):
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Lecturas gratuitas agotadas: 125.000 sesiones al mes}, 8,45 veces el tráfico de la tarjeta ($10.000.000 / 80$ lecturas por sesión). Pasado ese punto se pagan \usd{0,36} por millón de lecturas, un costo todavía pequeño.
+    \item \textbf{Presupuesto superado: unas 618.000 sesiones al mes} (casi 42 veces el tráfico de la tarjeta), con el catálogo de la variante.
+    \item \textbf{Almacenamiento:} B2 le ahorra más de \usd{5} al mes a R2 solo con unos 631~GB almacenados; con 62,4~GB no hay diferencia que justifique cambiar.
+    \item \textbf{Miniaturas más pesadas:} si la miniatura pesara 100 KB en lugar de 40 KB (165,8 GB al mes de transferencia), S3 subiría a \usd{6,54} al mes, R2 seguiría en \usd{0} y B2 en \usd{1,47}.
+    \item \textbf{Cambio de condiciones del proveedor} (alza de precios, fin del plan gratuito, cierre de la cuenta): obliga a migrar aunque el tráfico no haya cambiado.
+\end{itemize}
+
+\textbf{Cómo cambiar sin reescribir la aplicación.} El resto del backend solo conoce cuatro operaciones del módulo \texttt{servicios/almacenamiento.js}: \texttt{guardar}, \texttt{eliminar}, \texttt{urlPublica} y \texttt{claveDesdeUrl}. Para pasar de R2 a B2, S3 o MinIO se cambian cinco variables de entorno en Render (\texttt{STORAGE\_S3\_ENDPOINT}, \texttt{STORAGE\_S3\_BUCKET}, las dos claves y \texttt{STORAGE\_PUBLIC\_URL}), sin tocar código; para S3 además \texttt{STORAGE\_S3\_PATH\_STYLE=false}. El procedimiento completo, incluida la copia de los archivos ya subidos y el cambio de dominio, está en \texttt{docs/ALMACENAMIENTO\_FOTOS.md}. Si se usa un dominio propio para las fotos, la dirección guardada en MongoDB no cambia al migrar. La alternativa propia se mantiene con \texttt{STORAGE\_PROVIDER=local} y sirve para desarrollar y probar sin cuenta externa.
+
+\subsection{Integración en la Entrega 3}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Dónde} & \textbf{Qué hace} \\ \midrule
+\texttt{PUT /api/\allowbreak productos/\allowbreak :id/\allowbreak imagenes/\allowbreak :lado} & Sube la foto de un producto; \texttt{:lado} es \texttt{anverso} o \texttt{reverso}. Solo administrador. Acepta JPEG, PNG o WebP de hasta 1 MB, valida el formato por los primeros bytes y genera la miniatura del anverso. Errores: 400, 401, 403, 404, 413, 415 y 502. \\
+\texttt{DELETE /api/\allowbreak productos/\allowbreak :id/\allowbreak imagenes/\allowbreak :lado} & Quita la foto y borra el archivo del bucket. Solo administrador. \\
+\texttt{DELETE /api/\allowbreak productos/\allowbreak :id} y \texttt{PUT /api/\allowbreak productos/\allowbreak :id} & Al borrar el producto, o al reemplazar una foto, se borran los archivos propios que quedan sin uso. \\
+\texttt{GET /media/*} & Solo con \texttt{STORAGE\_PROVIDER=local}: sirve los archivos del disco. Con R2 las fotos se piden al dominio del bucket. \\
+Campos del producto & \texttt{imagen\_url} (anverso), \texttt{imagen\_reverso\_url} y \texttt{imagen\_miniatura\_url}. \\
+Pantalla Administración $\rightarrow$ Productos & El formulario permite subir las fotos del anverso y del reverso, y la tabla muestra cada una con un botón para reemplazarla o quitarla. \\
+Pantalla Catálogo (listado) & Muestra la miniatura y carga de a 24 productos con el botón «Cargar más». \\
+Pantalla Catálogo (ficha) & Muestra la foto completa y los botones Anverso y Reverso para cambiar de lado. \\
+Diagrama de secuencia 7c & Flujo de subida y reemplazo de fotos (\texttt{docs/diagramas/07c\_\allowbreak admin\_\allowbreak productos\_\allowbreak fotos.png}). \\
+\bottomrule
+\end{tabularx}
+\caption{Endpoints y pantallas que integran el servicio (la API pasa de 21 a 23 endpoints; ver \texttt{docs/API.md}).}
+\end{table}
+
+\subsection{Qué se probó y qué no}
+Se probaron, con pruebas automáticas que no necesitan internet (\texttt{backend/test/almacenamiento.test.js}, 12 pruebas): la firma SigV4 contra el ejemplo publicado por AWS, el guardado y borrado con un servidor S3 simulado, el rechazo de claves peligrosas, la detección del formato por bytes, el reemplazo y borrado de archivos antiguos y el comportamiento sin miniaturas. La interfaz se revisó en un navegador con un servidor simulado. \textbf{No se probó contra una cuenta real de R2}: eso requiere crear el bucket y las claves (pasos en \texttt{DEPLOY.md}), y los costos de este informe son estimaciones con los precios consultados, no una factura.
+
+\end{document}

@@ -1,0 +1,434 @@
+{
+  "tarjeta": {
+    "usuariosRegistrados": 3000,
+    "activosPorDia": 400,
+    "factorLanzamiento": 8,
+    "cartasSueltas": 6000,
+    "fotosPorCarta": 2,
+    "kbPorFoto": 500,
+    "ordenesPorMes": 1200,
+    "presupuestoUsd": 15,
+    "factorVariante": 10
+  },
+  "supuestos": {
+    "diasPorMes": 30,
+    "lanzamientosPorMes": 1,
+    "sesionesPorActivoYDia": 1,
+    "paginasDeListadoPorSesion": 3,
+    "tarjetasPorPagina": 24,
+    "fichasPorSesion": 4,
+    "kbMiniatura": 40,
+    "porcentajeCatalogoNuevoPorMes": 5,
+    "horasDeLaVentanaDeLanzamiento": 4
+  },
+  "precios": {
+    "fecha": "2026-11-16",
+    "r2": {
+      "fuente": "https://developers.cloudflare.com/r2/pricing/",
+      "gbGratis": 10,
+      "usdGbMes": 0.015,
+      "usdMillonClaseA": 4.5,
+      "usdMillonClaseB": 0.36,
+      "claseAGratis": 1000000,
+      "claseBGratis": 10000000,
+      "egresoUsdGb": 0
+    },
+    "s3": {
+      "fuente": "https://aws.amazon.com/s3/pricing/",
+      "usdGbMes": 0.023,
+      "usdMilPut": 0.005,
+      "usdMilGet": 0.0004,
+      "egresoGbGratis": 100,
+      "egresoUsdGb": 0.09
+    },
+    "b2": {
+      "fuente": "https://www.backblaze.com/cloud-storage/pricing",
+      "gbGratis": 10,
+      "usdTbMes": 6.95,
+      "egresoGratisVecesAlmacenado": 3,
+      "egresoUsdGb": 0.01
+    },
+    "cloudinary": {
+      "fuente": "https://cloudinary.com/documentation/pricing",
+      "planes": [
+        {
+          "nombre": "Free",
+          "creditos": 25,
+          "usd": 0
+        },
+        {
+          "nombre": "Plus",
+          "creditos": 225,
+          "usd": 99
+        },
+        {
+          "nombre": "Advanced",
+          "creditos": 600,
+          "usd": 249
+        },
+        {
+          "nombre": "Advanced Extra",
+          "creditos": 1350,
+          "usd": 549
+        }
+      ]
+    },
+    "render": {
+      "fuente": "https://render.com/pricing y https://render.com/docs/outbound-bandwidth",
+      "usdGbDiscoMes": 0.25,
+      "egresoGbIncluidoHobby": 5,
+      "egresoUsdGb": 0.15,
+      "bloqueDiscoGb": 10
+    }
+  },
+  "casos": {
+    "base-P1": {
+      "cartas": 6000,
+      "fotos": 12000,
+      "gbOriginales": 6,
+      "gbMiniaturas": 0,
+      "gbAlmacenados": 6,
+      "imgsListado": 72,
+      "imgsFichas": 8,
+      "mbPorSesion": 40,
+      "sesionesDiaNormal": 400,
+      "sesionesDiaLanzamiento": 3200,
+      "sesionesMes": 14800,
+      "gbTransferidosMes": 592,
+      "getsPorSesion": 80,
+      "getsMes": 1184000,
+      "cartasNuevasMes": 300,
+      "putsMes": 600,
+      "gbDiaLanzamiento": 128,
+      "solicitudesPorSegundoPico": 17.77777777777778,
+      "mbitPorSegundoPico": 71.11111111111111,
+      "cargaInicialPuts": 12000
+    },
+    "base-P2": {
+      "cartas": 6000,
+      "fotos": 12000,
+      "gbOriginales": 6,
+      "gbMiniaturas": 0.24,
+      "gbAlmacenados": 6.24,
+      "imgsListado": 72,
+      "imgsFichas": 8,
+      "mbPorSesion": 6.88,
+      "sesionesDiaNormal": 400,
+      "sesionesDiaLanzamiento": 3200,
+      "sesionesMes": 14800,
+      "gbTransferidosMes": 101.824,
+      "getsPorSesion": 80,
+      "getsMes": 1184000,
+      "cartasNuevasMes": 300,
+      "putsMes": 900,
+      "gbDiaLanzamiento": 22.016,
+      "solicitudesPorSegundoPico": 17.77777777777778,
+      "mbitPorSegundoPico": 12.231111111111112,
+      "cargaInicialPuts": 18000
+    },
+    "variante-P1": {
+      "cartas": 60000,
+      "fotos": 120000,
+      "gbOriginales": 60,
+      "gbMiniaturas": 0,
+      "gbAlmacenados": 60,
+      "imgsListado": 72,
+      "imgsFichas": 8,
+      "mbPorSesion": 40,
+      "sesionesDiaNormal": 400,
+      "sesionesDiaLanzamiento": 3200,
+      "sesionesMes": 14800,
+      "gbTransferidosMes": 592,
+      "getsPorSesion": 80,
+      "getsMes": 1184000,
+      "cartasNuevasMes": 3000,
+      "putsMes": 6000,
+      "gbDiaLanzamiento": 128,
+      "solicitudesPorSegundoPico": 17.77777777777778,
+      "mbitPorSegundoPico": 71.11111111111111,
+      "cargaInicialPuts": 120000
+    },
+    "variante-P2": {
+      "cartas": 60000,
+      "fotos": 120000,
+      "gbOriginales": 60,
+      "gbMiniaturas": 2.4,
+      "gbAlmacenados": 62.4,
+      "imgsListado": 72,
+      "imgsFichas": 8,
+      "mbPorSesion": 6.88,
+      "sesionesDiaNormal": 400,
+      "sesionesDiaLanzamiento": 3200,
+      "sesionesMes": 14800,
+      "gbTransferidosMes": 101.824,
+      "getsPorSesion": 80,
+      "getsMes": 1184000,
+      "cartasNuevasMes": 3000,
+      "putsMes": 9000,
+      "gbDiaLanzamiento": 22.016,
+      "solicitudesPorSegundoPico": 17.77777777777778,
+      "mbitPorSegundoPico": 12.231111111111112,
+      "cargaInicialPuts": 180000
+    }
+  },
+  "costos": {
+    "propio": {
+      "base-P1": {
+        "almacenamiento": 2.5,
+        "solicitudes": 0,
+        "transferencia": 88.05,
+        "total": 90.55,
+        "nota": "disco de 10 GB"
+      },
+      "base-P2": {
+        "almacenamiento": 2.5,
+        "solicitudes": 0,
+        "transferencia": 14.52,
+        "total": 17.02,
+        "nota": "disco de 10 GB"
+      },
+      "variante-P1": {
+        "almacenamiento": 15,
+        "solicitudes": 0,
+        "transferencia": 88.05,
+        "total": 103.05,
+        "nota": "disco de 60 GB"
+      },
+      "variante-P2": {
+        "almacenamiento": 17.5,
+        "solicitudes": 0,
+        "transferencia": 14.52,
+        "total": 32.02,
+        "nota": "disco de 70 GB"
+      }
+    },
+    "s3": {
+      "base-P1": {
+        "almacenamiento": 0.14,
+        "solicitudes": 0.48,
+        "transferencia": 44.28,
+        "total": 44.89
+      },
+      "base-P2": {
+        "almacenamiento": 0.14,
+        "solicitudes": 0.48,
+        "transferencia": 0.16,
+        "total": 0.79
+      },
+      "variante-P1": {
+        "almacenamiento": 1.38,
+        "solicitudes": 0.5,
+        "transferencia": 44.28,
+        "total": 46.16
+      },
+      "variante-P2": {
+        "almacenamiento": 1.44,
+        "solicitudes": 0.52,
+        "transferencia": 0.16,
+        "total": 2.12
+      }
+    },
+    "r2": {
+      "base-P1": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 0
+      },
+      "base-P2": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 0
+      },
+      "variante-P1": {
+        "almacenamiento": 0.75,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 0.75
+      },
+      "variante-P2": {
+        "almacenamiento": 0.79,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 0.79
+      }
+    },
+    "b2": {
+      "base-P1": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 5.74,
+        "total": 5.74
+      },
+      "base-P2": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0.83,
+        "total": 0.83
+      },
+      "variante-P1": {
+        "almacenamiento": 0.35,
+        "solicitudes": 0,
+        "transferencia": 4.12,
+        "total": 4.47
+      },
+      "variante-P2": {
+        "almacenamiento": 0.36,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 0.36
+      }
+    },
+    "cloudinary": {
+      "base-P1": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 249,
+        "nota": "598.0 créditos -> plan Advanced"
+      },
+      "base-P2": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 99,
+        "nota": "113.8 créditos -> plan Plus"
+      },
+      "variante-P1": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 549,
+        "nota": "652.0 créditos -> plan Advanced Extra"
+      },
+      "variante-P2": {
+        "almacenamiento": 0,
+        "solicitudes": 0,
+        "transferencia": 0,
+        "total": 99,
+        "nota": "221.8 créditos -> plan Plus"
+      }
+    }
+  },
+  "criterios": [
+    {
+      "id": "costo",
+      "nombre": "Costo mensual (con miniaturas, base y variante)",
+      "peso": 25
+    },
+    {
+      "id": "riesgo",
+      "nombre": "Previsibilidad del costo (sin miniaturas, base y variante)",
+      "peso": 15
+    },
+    {
+      "id": "gratis",
+      "nombre": "Límites del plan gratuito",
+      "peso": 15
+    },
+    {
+      "id": "stack",
+      "nombre": "Integración con el stack (Node, Express, Render)",
+      "peso": 10
+    },
+    {
+      "id": "seguridad",
+      "nombre": "Seguridad",
+      "peso": 15
+    },
+    {
+      "id": "proveedor",
+      "nombre": "Dependencia del proveedor",
+      "peso": 10
+    },
+    {
+      "id": "latencia",
+      "nombre": "Región y latencia (usuarios en Chile)",
+      "peso": 10
+    }
+  ],
+  "matriz": {
+    "propio": {
+      "notas": {
+        "costo": 1,
+        "riesgo": 1,
+        "gratis": 1,
+        "stack": 4,
+        "seguridad": 2,
+        "proveedor": 3,
+        "latencia": 1
+      },
+      "total": 1.65
+    },
+    "s3": {
+      "notas": {
+        "costo": 4,
+        "riesgo": 1,
+        "gratis": 2,
+        "stack": 5,
+        "seguridad": 5,
+        "proveedor": 4,
+        "latencia": 3
+      },
+      "total": 3.4
+    },
+    "r2": {
+      "notas": {
+        "costo": 5,
+        "riesgo": 5,
+        "gratis": 5,
+        "stack": 5,
+        "seguridad": 4,
+        "proveedor": 4,
+        "latencia": 4
+      },
+      "total": 4.65
+    },
+    "b2": {
+      "notas": {
+        "costo": 5,
+        "riesgo": 3,
+        "gratis": 4,
+        "stack": 4,
+        "seguridad": 4,
+        "proveedor": 4,
+        "latencia": 2
+      },
+      "total": 3.9
+    },
+    "cloudinary": {
+      "notas": {
+        "costo": 1,
+        "riesgo": 1,
+        "gratis": 1,
+        "stack": 4,
+        "seguridad": 3,
+        "proveedor": 1,
+        "latencia": 4
+      },
+      "total": 1.9
+    }
+  },
+  "ranking": [
+    "r2",
+    "b2",
+    "s3",
+    "cloudinary",
+    "propio"
+  ],
+  "umbrales": {
+    "sesionesMesR2ClaseBGratis": 125000,
+    "factorSobreBaseClaseBGratis": 8.45,
+    "sesionesMesR2SuperaPresupuesto": 618402,
+    "gbAlmacenadosDondeB2AhorraUsd5": 631.12,
+    "sesionesMesS3EgresoGratisAgotado": 14534,
+    "miniatura100kb": {
+      "gbTransferidosMes": 165.76,
+      "s3": 6.54,
+      "r2": 0,
+      "b2": 1.47
+    },
+    "presupuestoUsd": 15
+  }
+}
