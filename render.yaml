@@ -1,6 +1,4 @@
 # render.yaml — Blueprint de despliegue para Render (https://render.com)
-<<<<<<< HEAD
-=======
 #
 # Cómo usarlo (detalle completo en DEPLOY.md):
 #   1. Crea un clúster gratuito en MongoDB Atlas y copia su cadena de conexión.
@@ -12,7 +10,6 @@
 # El mismo servicio Express sirve la API (/api/...) y el frontend estático
 # (index.html, checkout.html, cuenta.html, admin.html), así que con un solo
 # servicio queda desplegada la aplicación completa.
->>>>>>> f059cb4 (Avance numero 2)
 
 services:
   - type: web
@@ -27,8 +24,6 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20.11.0
-<<<<<<< HEAD
-=======
       - key: NODE_ENV
         value: production
       # Cadena de conexión de MongoDB Atlas (contiene la contraseña: nunca va en el repositorio)
@@ -37,7 +32,14 @@ services:
       # Secreto con el que se firman los tokens de sesión (JWT); Render genera uno aleatorio
       - key: JWT_SECRET
         generateValue: true
-      # Contraseña de la cuenta administradora de ejemplo (etienne.admin@mokatcg.cl)
+      # Correo y contraseña de la cuenta administradora (se crea en el primer arranque, con la base vacía)
+      - key: ADMIN_EMAIL
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
->>>>>>> f059cb4 (Avance numero 2)
+      # Fotos de productos (Entrega 3). "local" guarda en el disco de Render, que se borra en cada
+      # despliegue: sirve para probar. Para producción cambia a "s3" y completa las variables
+      # STORAGE_S3_ENDPOINT, STORAGE_S3_BUCKET, STORAGE_S3_ACCESS_KEY_ID, STORAGE_S3_SECRET_ACCESS_KEY
+      # y STORAGE_PUBLIC_URL en Render > Environment (ver DEPLOY.md, "Fotos con Cloudflare R2").
+      - key: STORAGE_PROVIDER
+        value: local
