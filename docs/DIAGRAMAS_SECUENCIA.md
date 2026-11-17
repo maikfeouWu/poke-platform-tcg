@@ -1,9 +1,9 @@
-# Diagramas de secuencia — Moka Tcg (Etapa 2)
+# Diagramas de secuencia — Moka Tcg (Etapas 2 y 3)
 
 La Etapa 2 pide **un diagrama de secuencia por cada sección de la página**. La aplicación tiene
-cuatro páginas y diez secciones; las que hacen más de una cosa (el checkout y los tres
+cuatro páginas y once secciones; las que hacen más de una cosa (el checkout y los tres
 mantenedores del panel de administración) se explican en dos diagramas para que cada uno se lea
-sin hacer zoom. En total son **14 diagramas**, y todos describen el flujo real del código
+sin hacer zoom. En total son **15 diagramas** (el 7c se agregó en la Etapa 3), y todos describen el flujo real del código
 (`frontend/js/*.js` → `backend/routes/*.js` → MongoDB), no un flujo idealizado. A ellos se suma un
 [diagrama de apoyo](#diagrama-de-apoyo--autenticación-y-autorización) sobre el recorrido de un
 token, que se usa en la documentación de la API.
@@ -28,6 +28,7 @@ token, que se usa en la documentación de la API.
 | `admin.html` | Acceso al panel (guardia de rol) | [6 · Acceso admin](#6-acceso-al-panel-de-administración) | `GET /api/auth/me` |
 | `admin.html` | Productos: listar y crear | [7a](#7a-productos--listar-y-crear) | `GET`, `POST /api/productos` |
 | `admin.html` | Productos: modificar y eliminar | [7b](#7b-productos--modificar-y-eliminar) | `PUT`, `DELETE /api/productos/:id` |
+| `admin.html` | Productos: fotos (Etapa 3) | [7c](#7c-productos--fotos) | `PUT`, `DELETE /api/productos/:id/imagenes/:lado` |
 | `admin.html` | Usuarios: listar y crear | [8a](#8a-usuarios--listar-y-crear) | `GET`, `POST /api/usuarios` |
 | `admin.html` | Usuarios: rol y eliminar | [8b](#8b-usuarios--cambiar-rol-y-eliminar) | `PUT`, `DELETE /api/usuarios/:id` |
 | `admin.html` | Pedidos: listar y ver detalle | [9a](#9a-pedidos--listar-y-ver-detalle) | `GET /api/ordenes`, `GET /api/ordenes/:id` |
@@ -47,6 +48,7 @@ son las operaciones del mantenedor (listar, crear, modificar, eliminar).
 | **API REST** | El servidor Express; el nombre bajo la caja indica el archivo de rutas | `backend/routes/productos.js`, `auth.js`, `ordenes.js`, `usuarios.js` |
 | **MongoDB** | La base de datos; bajo la caja van las colecciones involucradas | `usuarios`, `expansiones`, `productos`, `ordenes`, `counters` |
 | **Pasarela de pago** | Solo en el diagrama 5a. Hoy es simulada (siempre aprueba) | `backend/routes/ordenes.js` → `autorizarPago()` |
+| **Almacenamiento** y **Bucket de fotos** | Solo en el diagrama 7c. El módulo es la pieza del backend que habla con el bucket; el bucket es el servicio externo (Cloudflare R2) | `backend/servicios/almacenamiento.js` |
 
 **Símbolos**
 
@@ -219,6 +221,23 @@ antes de borrar, la API busca el producto en `ordenes.items.id_producto` (índic
 de pedidos que lo bloquean: es el `ON DELETE RESTRICT` de la Etapa 1, que MongoDB no tiene y por
 eso lo aplica la aplicación. Si no tiene ventas, se borra.
 
+## 7c. Productos — fotos
+
+![Diagrama de secuencia: productos, fotos](diagramas/07c_admin_productos_fotos.png)
+
+**Sección:** `admin.html`, pestaña Productos (columna "Fotos" y formulario de alta). *Etapa 3.*
+**Código:** `frontend/js/admin.js` → `backend/routes/productos.js` → `backend/servicios/imagenes.js`
+→ `backend/servicios/almacenamiento.js` → bucket (Cloudflare R2).
+
+*Subir:* el navegador valida tipo y peso antes de enviar nada. `PUT /api/productos/:id/imagenes/:lado`
+lleva el archivo como cuerpo; el servidor comprueba token, rol y límite de subidas, verifica los
+primeros bytes del archivo (`415` si no es JPEG, PNG o WebP) y que el producto exista (`404`). Si es
+el anverso crea una miniatura WebP de 300 px, guarda ambos archivos con el módulo de
+almacenamiento (que firma la petición al bucket) y recién entonces actualiza el producto; si el
+bucket no responde, devuelve `502` y el producto queda como estaba. Las fotos anteriores propias se
+borran. *Ver:* el catálogo usa las URL públicas guardadas en el producto, así que el navegador baja
+las imágenes directamente del bucket, sin pasar por la API ni por el servidor de Render.
+
 ## 8a. Usuarios — listar y crear
 
 ![Diagrama de secuencia: usuarios, listar y crear](diagramas/08a_admin_usuarios_listar_crear.png)
@@ -317,3 +336,12 @@ hacer falta un archivo `puppeteer.json` con `{ "args": ["--no-sandbox"] }` y la 
 `mermaid-config.json`; si no la tienes instalada, el navegador usa Arial y el resultado es
 equivalente. También se puede pegar el contenido de cualquier `.mmd` en
 <https://mermaid.live> para verlo o editarlo en línea.
+
+## Arquitectura de despliegue (Etapa 3)
+
+![Arquitectura de despliegue](diagramas/arquitectura_despliegue.png)
+
+Dónde corre cada parte: el frontend y el backend en un único servicio web de Render, la base NoSQL
+en MongoDB Atlas, las fotos en un bucket de Cloudflare R2 y la base relacional de la Etapa 1 solo
+como scripts del repositorio (se usa en `npm run verify:nosql`). La justificación de cada hosting
+está en [ALMACENAMIENTO_FOTOS.md](ALMACENAMIENTO_FOTOS.md).

@@ -1,0 +1,52 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Liberation Sans, sans-serif", "fontSize": "15px", "primaryColor": "#EFE6F8", "primaryTextColor": "#1E1030", "primaryBorderColor": "#733C9E", "lineColor": "#3B2358", "secondaryColor": "#F7F2FC", "tertiaryColor": "#FFFFFF", "actorBkg": "#EFE6F8", "actorTextColor": "#1E1030", "actorBorder": "#733C9E", "actorLineColor": "#B79AD9", "signalColor": "#2B1A40", "signalTextColor": "#1E1030", "labelBoxBkgColor": "#733C9E", "labelBoxBorderColor": "#4A2A6B", "labelTextColor": "#FFFFFF", "loopTextColor": "#1E1030", "noteBkgColor": "#FFF3CD", "noteBorderColor": "#C9A227", "noteTextColor": "#3A2B00", "sequenceNumberColor": "#FFFFFF"}, "sequence": {"width": 150, "height": 58, "actorMargin": 40, "boxMargin": 8, "boxTextMargin": 5, "noteMargin": 8, "messageMargin": 30, "mirrorActors": false, "useMaxWidth": false, "actorFontFamily": "Arial, Liberation Sans, sans-serif", "noteFontFamily": "Arial, Liberation Sans, sans-serif", "messageFontFamily": "Arial, Liberation Sans, sans-serif", "actorFontSize": 15, "noteFontSize": 14, "messageFontSize": 14}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Administrador
+  participant F as Frontend<br/>admin.js
+  participant A as API REST<br/>productos.js<br/>servicios/imagenes.js
+  participant S as Almacenamiento<br/>servicios/<br/>almacenamiento.js
+  participant B as Bucket de fotos<br/>Cloudflare R2<br/>(servicio externo)
+  participant M as MongoDB<br/>productos
+
+  Note over U,M: A) Subir la foto de un lado
+  U->>F: Elige un archivo<br/>(Anverso o Reverso)
+  Note over F: validarFoto():<br/>JPEG, PNG o WebP<br/>y hasta 1 MB
+  break Archivo inválido
+    F-->>U: Aviso de error<br/>(no se envía nada)
+  end
+  F->>A: PUT /api/productos/:id/<br/>imagenes/:lado<br/>+ Bearer token<br/>cuerpo = el archivo
+  Note over A: Límite de 60 subidas/hora,<br/>requireAuth +<br/>requireRol("administrador")
+  break Sin sesión, sin rol o demasiadas subidas
+    A-->>F: 401, 403 o 429
+  end
+  Note over A: Verifica los primeros bytes:<br/>JPEG, PNG o WebP
+  break No es una imagen válida
+    A-->>F: 415 IMAGEN_NO_SOPORTADA<br/>(413 si pesa más de 1 MB)
+  end
+  A->>M: productos.findOne({ _id })
+  M-->>A: producto y sus fotos actuales
+  break No existe el producto
+    A-->>F: 404 NO_ENCONTRADO
+  end
+  opt Es el anverso
+    Note over A: Crea la miniatura<br/>(WebP de 300 px)
+  end
+  A->>S: guardar(clave, archivo)<br/>y guardar(clave, miniatura)
+  S->>B: PUT /bucket/productos/id/<br/>lado-hash.jpg<br/>(petición firmada SigV4)
+  B-->>S: 200
+  break El bucket no responde
+    S-->>A: AlmacenamientoError
+    A-->>F: 502 ALMACENAMIENTO_<br/>NO_DISPONIBLE<br/>(el producto queda igual)
+  end
+  S-->>A: URL pública de cada archivo
+  A->>M: productos.updateOne({ _id },<br/>$set imagen_url o<br/>imagen_reverso_url<br/>y imagen_miniatura_url)
+  opt Había una foto propia anterior
+    A->>S: eliminar(clave anterior)
+    S->>B: DELETE /bucket/clave
+  end
+  A-->>F: 200 { url, miniatura_url,<br/>bytes, tipo }
+  F-->>U: "Foto guardada"<br/>y recarga la tabla
+
+  Note over U,M: B) Ver la foto en el catálogo
+  U->>B: El navegador baja la miniatura<br/>desde la URL pública<br/>(sin pasar por la API)
+  B-->>U: Imagen con<br/>Cache-Control: immutable

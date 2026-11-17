@@ -1,8 +1,8 @@
 # API REST de Moka Tcg
 
-**Versión 2.0.0 (Etapa 2)** · Formato JSON (UTF-8) · Autenticación con JWT (`Authorization: Bearer`) · Base de datos MongoDB
+**Versión 3.0.0 (Etapa 3)** · Formato JSON (UTF-8) · Autenticación con JWT (`Authorization: Bearer`) · Base de datos MongoDB
 
-Documentación de los **21 endpoints** del backend (Express + MongoDB) de la tienda de cartas
+Documentación de los **23 endpoints** del backend (Express + MongoDB) de la tienda de cartas
 Pokémon TCG. Los ejemplos de peticiones y respuestas se generaron **ejecutando el código de la
 API** (las rutas reales de Express) con los datos de ejemplo (`npm run seed`). Como en el entorno
 donde se redactó no había un servidor MongoDB, la base fue una simulación en memoria: con MongoDB
@@ -53,12 +53,12 @@ puedan copiar y pegar contra cualquiera de los dos entornos.
 
 | Tema | Convención |
 |------|------------|
-| Formato | Las peticiones con cuerpo (`POST`, `PUT`) envían JSON con la cabecera `Content-Type: application/json`. Todas las respuestas de `/api` son JSON. |
+| Formato | Las peticiones con cuerpo (`POST`, `PUT`) envían JSON con la cabecera `Content-Type: application/json`. La única excepción es la subida de fotos (`PUT /api/productos/:id/imagenes/:lado`), cuyo cuerpo es el archivo (`image/jpeg`, `image/png` o `image/webp`). Todas las respuestas de `/api` son JSON. |
 | Nombres de campo | En español y `snake_case`; son los mismos de la Etapa 1 (`id_producto`, `precio_actual`, `nombre_set`…). |
 | Identificadores | Enteros positivos (`id_producto: 17`). En la ruta (`/api/productos/17`) se aceptan hasta 9 dígitos. |
 | Fechas | ISO 8601 en UTC (`2025-06-20T15:45:35.000Z`). Solo `fecha_lanzamiento` de una expansión va como fecha simple (`2023-08-11`). |
 | Dinero | Pesos chilenos (CLP) como número entero, sin símbolo ni decimales: `78500` equivale a $78.500. |
-| Versión | Las rutas no llevan prefijo de versión (`/api/...`); la versión vigente la informa `GET /api/health` (`"version": "2.0.0"`). |
+| Versión | Las rutas no llevan prefijo de versión (`/api/...`); la versión vigente la informa `GET /api/health` (`"version": "3.0.0"`). |
 | Errores | Siempre tienen la misma forma: `{ "error": "mensaje", "codigo": "CODIGO_MAQUINA" }` (ver [sección 4](#4-errores)). |
 | Caché | Todas las respuestas de `/api` llevan `Cache-Control: no-store` (pueden contener datos personales). |
 | Campos desconocidos | Los campos del cuerpo que la API no reconoce se **ignoran** (por ejemplo, un `rol` enviado al registrarse no tiene efecto). |
@@ -80,6 +80,8 @@ El acceso puede ser **Público** (sin token), **Token** (cualquier usuario con s
 | POST | `/api/productos` | Admin | Crea un producto | [7a](DIAGRAMAS_SECUENCIA.md#7a-productos--listar-y-crear) |
 | PUT | `/api/productos/:id` | Admin | Modifica un producto (parcial) | [7b](DIAGRAMAS_SECUENCIA.md#7b-productos--modificar-y-eliminar) |
 | DELETE | `/api/productos/:id` | Admin | Elimina un producto sin ventas | [7b](DIAGRAMAS_SECUENCIA.md#7b-productos--modificar-y-eliminar) |
+| PUT | `/api/productos/:id/imagenes/:lado` | Admin | Sube la foto del anverso o del reverso (crea la miniatura del anverso) | [7c](DIAGRAMAS_SECUENCIA.md#7c-productos--fotos) |
+| DELETE | `/api/productos/:id/imagenes/:lado` | Admin | Quita la foto del anverso o del reverso | [7c](DIAGRAMAS_SECUENCIA.md#7c-productos--fotos) |
 | GET | `/api/usuarios` | Admin | Lista los usuarios | [8a](DIAGRAMAS_SECUENCIA.md#8a-usuarios--listar-y-crear) |
 | GET | `/api/usuarios/:id` | Admin | Detalle de un usuario | [8a](DIAGRAMAS_SECUENCIA.md#8a-usuarios--listar-y-crear) |
 | POST | `/api/usuarios` | Admin | Crea un usuario (con rol a elección) | [8a](DIAGRAMAS_SECUENCIA.md#8a-usuarios--listar-y-crear) |
@@ -144,7 +146,7 @@ check*. **Acceso:** público, y no cuenta para el límite de peticiones.
 
 | Código | Cuándo | Cuerpo |
 |:------:|--------|--------|
-| 200 | La base de datos responde | `{ "status": "ok", "servicio": "moka-tcg-backend", "version": "2.0.0", "base_de_datos": "conectada" }` |
+| 200 | La base de datos responde | `{ "status": "ok", "servicio": "moka-tcg-backend", "version": "3.0.0", "base_de_datos": "conectada" }` |
 | 503 | No hay conexión con la base de datos | `{ "status": "error", "servicio": "moka-tcg-backend", "base_de_datos": "sin conexión" }` |
 
 ### 2.2 Autenticación
@@ -217,7 +219,9 @@ propios.
 | `tipo_producto` | texto | todos | `single`, `sellado` o `accesorio` |
 | `precio_actual` | entero | todos | Precio de venta en CLP |
 | `cantidad_disponible` | entero | todos | Stock |
-| `imagen_url` | texto o `null` | todos | URL `http(s)` de la imagen |
+| `imagen_url` | texto o `null` | todos | Foto del anverso: URL `http(s)` o, si se subió con la API, una ruta `/media/...` (modo `local`) o la URL pública del bucket (modo `s3`) |
+| `imagen_reverso_url` | texto o `null` | todos | Foto del reverso (solo si se subió) |
+| `imagen_miniatura_url` | texto o `null` | todos | Anverso reducido (WebP de 300 px) que usa el listado del catálogo; lo crea el servidor al subir el anverso |
 | `descripcion` | texto o `null` | todos | Hasta 2000 caracteres |
 | `precio_sugerido` | entero o `null` | todos | Precio de mercado de referencia |
 | `condicion` | texto | single | `NM`, `LP`, `MP` o `DMG` |
@@ -354,6 +358,49 @@ RESTRICT` de la Etapa 1.
 | 401 / 403 | ver autenticación | Sin token válido / no es administrador |
 | 404 | `NO_ENCONTRADO` | No existe el producto |
 | 409 | `PRODUCTO_CON_VENTAS` | Aparece en algún pedido. El cuerpo trae `pedidos`: lista de `{ id_orden, estado, fecha }` |
+
+#### `PUT /api/productos/:id/imagenes/:lado`
+
+Sube la foto de un producto (**Entrega 3**). **Acceso:** administrador. `:lado` es `anverso` o
+`reverso`. El backend valida el archivo, lo guarda con el servicio de almacenamiento
+(`backend/servicios/almacenamiento.js`: carpeta del servidor o un bucket compatible con S3, según
+`STORAGE_PROVIDER`) y actualiza el producto. Si ya había una foto de ese lado, la reemplaza y
+borra el archivo anterior (solo si era propio: las URL externas no se tocan).
+
+**Cuerpo:** el archivo tal cual (no JSON), con `Content-Type: image/jpeg`, `image/png` o
+`image/webp`, de hasta **1 MB**. El formato se comprueba por los primeros bytes del archivo, no
+solo por la cabecera. Al subir el **anverso** el servidor crea además una **miniatura** (WebP,
+300 px de ancho) para el catálogo; si no puede crearla, el producto se guarda igual y el catálogo
+usa la foto original.
+
+Respuesta `200`: `{ "ok": true, "lado", "url", "miniatura_url", "bytes", "tipo" }` (`miniatura_url`
+es `null` para el reverso).
+
+| Código | `codigo` | Cuándo |
+|:------:|----------|--------|
+| 200 | — | Foto guardada |
+| 400 | `DATOS_INVALIDOS` | `id` inválido o `:lado` distinto de `anverso` / `reverso` |
+| 401 / 403 | ver autenticación | Sin token válido / no es administrador |
+| 404 | `NO_ENCONTRADO` | No existe el producto |
+| 413 | `PAYLOAD_DEMASIADO_GRANDE` | El archivo supera 1 MB |
+| 415 | `IMAGEN_NO_SOPORTADA` | No es JPEG, PNG ni WebP, o el cuerpo no es un archivo |
+| 429 | `LIMITE_EXCEDIDO` | Más de 60 subidas por IP en una hora |
+| 502 | `ALMACENAMIENTO_NO_DISPONIBLE` | El servicio de almacenamiento no respondió; el producto queda como estaba |
+
+#### `DELETE /api/productos/:id/imagenes/:lado`
+
+Quita la foto de un lado (si es el anverso, también su miniatura) y borra los archivos propios del
+almacenamiento. **Acceso:** administrador.
+
+| Código | `codigo` | Cuándo |
+|:------:|----------|--------|
+| 200 | — | Cuerpo: `{ "ok": true }` (también si el producto no tenía esa foto) |
+| 400 | `DATOS_INVALIDOS` | `id` inválido o `:lado` no válido |
+| 401 / 403 | ver autenticación | Sin token válido / no es administrador |
+| 404 | `NO_ENCONTRADO` | No existe el producto |
+
+Al **eliminar un producto** (`DELETE /api/productos/:id`) también se borran sus fotos propias, y al
+**cambiar `imagen_url` a mano** con `PUT /api/productos/:id` se descarta la miniatura anterior.
 
 ### 2.4 Usuarios
 
@@ -695,8 +742,10 @@ el detalle queda solo en el registro del servidor.
 | 404 | El recurso o la ruta no existen |
 | 409 | Conflicto con el estado actual (duplicado, sin stock, restricción de borrado) |
 | 413 | Cuerpo de la petición demasiado grande |
+| 415 | El archivo subido no es una imagen JPEG, PNG o WebP |
 | 429 | Se superó un límite de peticiones |
 | 500 | Error interno del servidor |
+| 502 | El servicio de almacenamiento de fotos no respondió |
 | 503 | Solo en `/api/health`: sin conexión a la base de datos |
 
 ### 4.3 Catálogo de códigos de error (`codigo`)
@@ -720,11 +769,13 @@ el detalle queda solo en el registro del servidor.
 | 409 | `PRODUCTO_CON_VENTAS` | No se puede eliminar un producto que aparece en pedidos | `pedidos` |
 | 409 | `USUARIO_CON_ORDENES` | No se puede eliminar un usuario con órdenes | — |
 | 409 | `AUTOELIMINACION` | Un administrador intentó eliminar su propia cuenta | — |
-| 413 | `PAYLOAD_DEMASIADO_GRANDE` | El cuerpo supera los 100 KB | — |
+| 413 | `PAYLOAD_DEMASIADO_GRANDE` | El cuerpo supera el límite: 100 KB en JSON, 1 MB en la subida de fotos | — |
+| 415 | `IMAGEN_NO_SOPORTADA` | El archivo de una foto no es JPEG, PNG ni WebP, o falta el archivo | — |
 | 429 | `LIMITE_EXCEDIDO` | Más de 1000 peticiones por IP en 15 minutos | — |
 | 429 | `DEMASIADOS_INTENTOS` | Demasiados intentos de login fallidos o registros desde la misma IP | — |
 | 429 | `DEMASIADAS_COMPRAS` | Más de 30 intentos de compra por IP en una hora | — |
 | 500 | `ERROR_INTERNO` | Error inesperado del servidor | — |
+| 502 | `ALMACENAMIENTO_NO_DISPONIBLE` | El servicio de almacenamiento de fotos no respondió (la foto no se guardó) | — |
 
 ### 4.4 Ejemplos de respuestas de error
 
@@ -845,7 +896,7 @@ curl "$BASE/api/health"
 {
   "status": "ok",
   "servicio": "moka-tcg-backend",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "base_de_datos": "conectada"
 }
 ```
@@ -977,6 +1028,8 @@ curl "$BASE/api/productos?tipo_producto=single&id_expansion=1&rareza=EX&precio_m
     "precio_actual": 78500,
     "cantidad_disponible": 6,
     "imagen_url": "https://placehold.co/400x560/c1443b/f1ead9?text=Charizard+ex",
+    "imagen_reverso_url": null,
+    "imagen_miniatura_url": null,
     "descripcion": "Carta especial de la expansión Obsidiana Llameante. Ilustración a página completa, muy buscada por coleccionistas.",
     "precio_sugerido": 81200,
     "condicion": "NM",
@@ -1008,6 +1061,8 @@ curl "$BASE/api/productos?tipo_producto=sellado&idioma=EN"
     "precio_actual": 189900,
     "cantidad_disponible": 8,
     "imagen_url": "https://placehold.co/400x560/cf9d40/14141a?text=Booster+Box",
+    "imagen_reverso_url": null,
+    "imagen_miniatura_url": null,
     "descripcion": "36 sobres sellados de fábrica, edición en inglés.",
     "precio_sugerido": 199900,
     "tipo_caja": "Booster Box",
@@ -1036,6 +1091,8 @@ curl "$BASE/api/productos?tipo_producto=accesorio&limite=2&pagina=1"
     "precio_actual": 5900,
     "cantidad_disponible": 50,
     "imagen_url": "https://placehold.co/400x560/23232e/cf9d40?text=Dados",
+    "imagen_reverso_url": null,
+    "imagen_miniatura_url": null,
     "descripcion": "Set de 6 dados acrílicos para contar daño y efectos.",
     "precio_sugerido": null,
     "tipo_accesorio": "Dados",
@@ -1048,6 +1105,8 @@ curl "$BASE/api/productos?tipo_producto=accesorio&limite=2&pagina=1"
     "precio_actual": 8900,
     "cantidad_disponible": 35,
     "imagen_url": "https://placehold.co/400x560/1b1b23/cf9d40?text=Deck+Box",
+    "imagen_reverso_url": null,
+    "imagen_miniatura_url": null,
     "descripcion": "Caja rígida para 100 cartas en fundas, cierre magnético.",
     "precio_sugerido": null,
     "tipo_accesorio": "Deck Box",
@@ -1143,6 +1202,8 @@ curl "$BASE/api/productos/1"
   "precio_actual": 78500,
   "cantidad_disponible": 6,
   "imagen_url": "https://placehold.co/400x560/c1443b/f1ead9?text=Charizard+ex",
+  "imagen_reverso_url": null,
+  "imagen_miniatura_url": null,
   "descripcion": "Carta especial de la expansión Obsidiana Llameante. Ilustración a página completa, muy buscada por coleccionistas.",
   "precio_sugerido": 81200,
   "condicion": "NM",
@@ -1323,6 +1384,8 @@ curl "$BASE/api/productos/18"
   "precio_actual": 59900,
   "cantidad_disponible": 4,
   "imagen_url": "https://placehold.co/400x560/6b4fa0/f1ead9?text=Mewtwo+ex",
+  "imagen_reverso_url": null,
+  "imagen_miniatura_url": null,
   "descripcion": null,
   "precio_sugerido": 67000,
   "condicion": "NM",
@@ -1375,6 +1438,87 @@ curl -X DELETE "$BASE/api/productos/19" \
   "ok": true
 }
 ```
+
+#### Subir las fotos de un producto (Entrega 3)
+
+`PUT /api/productos/:id/imagenes/:lado` (administrador) — el cuerpo es el archivo, no JSON. Los
+resultados siguientes salen de ejecutar `servicios/imagenes.js` con una carta de 744 × 1039 px
+(JPEG de 223.121 bytes) y el proveedor `local`; con `s3` solo cambian las URL.
+
+**Petición** — foto del anverso
+
+```bash
+curl -X PUT "$BASE/api/productos/4/imagenes/anverso" \
+  -H "Authorization: Bearer $TOKEN_ADMIN" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @dragonite-anverso.jpg
+```
+
+**Respuesta** — `200 OK`
+
+```json
+{
+  "ok": true,
+  "lado": "anverso",
+  "url": "/media/productos/4/anverso-d2fff6f3d8.jpg",
+  "miniatura_url": "/media/productos/4/miniatura-d2fff6f3d8.webp",
+  "bytes": 223121,
+  "tipo": "image/jpeg"
+}
+```
+
+**Petición** — foto del reverso (no genera miniatura)
+
+```bash
+curl -X PUT "$BASE/api/productos/4/imagenes/reverso" \
+  -H "Authorization: Bearer $TOKEN_ADMIN" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @dragonite-reverso.jpg
+```
+
+**Respuesta** — `200 OK`
+
+```json
+{
+  "ok": true,
+  "lado": "reverso",
+  "url": "/media/productos/4/reverso-d2fff6f3d8.jpg",
+  "miniatura_url": null,
+  "bytes": 223121,
+  "tipo": "image/jpeg"
+}
+```
+
+Después de la subida, `GET /api/productos/4` trae los tres campos nuevos:
+
+```json
+{
+  "imagen_url": "/media/productos/4/anverso-d2fff6f3d8.jpg",
+  "imagen_reverso_url": "/media/productos/4/reverso-d2fff6f3d8.jpg",
+  "imagen_miniatura_url": "/media/productos/4/miniatura-d2fff6f3d8.webp"
+}
+```
+
+**Errores de la subida**
+
+```json
+// 415 — el archivo no es una imagen (por ejemplo, un script con extensión .jpg)
+{ "error": "El archivo no es una imagen JPEG, PNG o WebP válida.", "codigo": "IMAGEN_NO_SOPORTADA" }
+
+// 415 — se envió JSON en vez del archivo
+{ "error": "El Content-Type debe ser image/jpeg, image/png o image/webp y el cuerpo, el archivo.", "codigo": "IMAGEN_NO_SOPORTADA" }
+
+// 413 — más de 1 MB
+{ "error": "El cuerpo de la solicitud supera el límite permitido (1000 KB).", "codigo": "PAYLOAD_DEMASIADO_GRANDE" }
+
+// 400 — lado desconocido
+{ "error": "El lado de la foto debe ser \"anverso\" o \"reverso\".", "codigo": "DATOS_INVALIDOS" }
+
+// 502 — el bucket no respondió; el producto queda como estaba
+{ "error": "El servicio de almacenamiento de fotos no está disponible. Intenta nuevamente en unos minutos.", "codigo": "ALMACENAMIENTO_NO_DISPONIBLE" }
+```
+
+`DELETE /api/productos/4/imagenes/reverso` responde `200` con `{ "ok": true }`.
 
 ### 5.4 Usuarios (administrador)
 
@@ -1860,6 +2004,7 @@ en [`backend/config.js`](../backend/config.js).
 | Inicios de sesión fallidos | 10 por IP cada 15 min | `POST /api/auth/login` (solo cuentan las respuestas `401`; un login correcto no gasta cupo) | `429 DEMASIADOS_INTENTOS` |
 | Cuentas nuevas | 10 por IP cada 15 min | `POST /api/auth/registro` (solo cuentan los registros exitosos) | `429 DEMASIADOS_INTENTOS` |
 | Intentos de compra | 30 por IP por hora | `POST /api/ordenes` | `429 DEMASIADAS_COMPRAS` |
+| Subidas de fotos | 60 por IP por hora | `PUT /api/productos/:id/imagenes/:lado` | `429 LIMITE_EXCEDIDO` |
 
 Cuando se supera un límite, la respuesta es un `429` con las cabeceras estándar del borrador 7
 de IETF para límites (`RateLimit-Policy`, `RateLimit` y `Retry-After`, que indica en segundos
@@ -1883,6 +2028,7 @@ el frontend también puede leerlas.
 | Concepto | Límite |
 |----------|--------|
 | Cuerpo de una petición JSON | 100 KB (`413 PAYLOAD_DEMASIADO_GRANDE`) |
+| Archivo de una foto | 1 MB; JPEG, PNG o WebP (`413`, `415`) |
 | Líneas por orden | 50 |
 | Unidades por línea de la orden | 99 |
 | Productos por página (`limite`) | Hasta 500 (200 por defecto); `pagina` hasta 100000 |
@@ -1904,6 +2050,7 @@ planes gratuitos con restricciones propias que **dependen del proveedor y pueden
 - **Render, plan gratuito:** el servicio se suspende tras un período sin tráfico y la primera
   petición posterior tarda más (arranque en frío). Conviene "despertar" el servicio antes de una
   demostración con `GET /api/health`.
+- **Almacenamiento de fotos (Entrega 3):** con `STORAGE_PROVIDER=local` las fotos se guardan en el disco de Render y se pierden en cada despliegue; con `s3` (Cloudflare R2 en la decisión del Control 3) van a un bucket con 10 GB gratis al mes. La comparación completa está en [ALMACENAMIENTO_FOTOS.md](ALMACENAMIENTO_FOTOS.md).
 - **MongoDB Atlas, plan gratuito (M0):** almacenamiento y capacidad acotados; suficiente para el
   volumen de este proyecto.
 
@@ -1933,6 +2080,7 @@ varias instancias (ver [limitaciones](#84-limitaciones-conocidas)).
 | **Cabeceras HTTP** | `helmet` con CSP propia (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), sin `X-Powered-By`, `Cache-Control: no-store` en la API | `app.js` |
 | **CORS** | Orígenes permitidos configurables con `CORS_ORIGIN` (por defecto, cualquiera: la API usa cabecera `Authorization` y no cookies, así que no hay riesgo de CSRF) | `app.js` |
 | **Abuso** | Límites por IP (global, login, registro y compras), tamaño máximo de cuerpo (100 KB), tope de líneas por orden y de tamaño de página | `app.js`, `routes/*`, `config.js` |
+| **Subida de fotos** | Solo administradores; el formato se verifica por los primeros bytes del archivo (JPEG, PNG o WebP), tope de 1 MB, 60 subidas por IP y hora, y el nombre del archivo lo genera el servidor (`productos/<id>/<lado>-<hash>.<ext>`), nunca el cliente: no hay rutas controladas por el usuario. Las claves del bucket viven solo en variables de entorno | `servicios/imagenes.js`, `servicios/almacenamiento.js`, `routes/productos.js` |
 | **Errores** | Mensajes genéricos al cliente (`500` sin detalles internos); el detalle queda solo en el registro del servidor | `middleware/errores.js` |
 | **Secretos** | Se leen de variables de entorno (`.env` está en `.gitignore`; en Render se cargan en el panel); `MONGODB_URI` y `JWT_SECRET` son obligatorios en producción | `config.js`, `render.yaml` |
 | **Transporte** | HTTPS lo entrega Render, y la conexión a Atlas va cifrada con TLS | plataforma |
@@ -1980,7 +2128,7 @@ Estas son limitaciones **conscientes** del alcance académico de la Etapa 2:
 
 ### 8.1 Versionado y compatibilidad
 
-La API no usa prefijo de versión en la ruta. La versión actual es la **2.0.0** (informada en
+La API no usa prefijo de versión en la ruta. La versión actual es la **3.0.0** (informada en
 `/api/health`). Se conservaron los nombres de campo de la Etapa 1 aunque en MongoDB el
 identificador se guarde en `_id` (la capa `utils/modelos.js` hace la traducción), de modo que el
 frontend no tuvo que cambiar de vocabulario.
@@ -2058,6 +2206,16 @@ Para no sorprender a quien use o evalúe la API:
 | Errores | `{ "error": "..." }` | `{ "error": "...", "codigo": "..." }` con códigos estables |
 | Límites | Ninguno | Límites por IP, tamaño de cuerpo, cabeceras de seguridad y CORS configurable |
 | Catálogo | Sin paginación | `pagina` y `limite`, y el total en `X-Total-Count` |
+
+### 8.7b Cambios de la API en la Etapa 3
+
+| Tema | Etapa 2 | Etapa 3 |
+|------|---------|---------|
+| Fotos | Solo una URL externa escrita a mano (`imagen_url`) | Subida de archivos con `PUT /api/productos/:id/imagenes/:lado`; campos `imagen_reverso_url` e `imagen_miniatura_url`; almacenamiento intercambiable (`STORAGE_PROVIDER`) |
+| Catálogo | `GET /api/productos` devolvía hasta 200 productos por defecto y el frontend los pedía todos | El frontend pide 24 por página (`pagina`, `limite`) y muestra "Cargar más"; el listado usa la miniatura |
+| Endpoints | 21 | 23 (`PUT` y `DELETE /api/productos/:id/imagenes/:lado`) |
+| Errores nuevos | — | `415 IMAGEN_NO_SOPORTADA`, `502 ALMACENAMIENTO_NO_DISPONIBLE`; el `413` también aplica a fotos (1 MB) |
+| Versión | 2.0.0 | 3.0.0 |
 
 ### 8.8 Próximos pasos posibles
 
