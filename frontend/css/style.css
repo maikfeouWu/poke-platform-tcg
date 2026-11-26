@@ -26,6 +26,36 @@
   --status-pending: #F2C46D;       /* estado «pendiente» de un pedido */
   --line: rgba(182, 143, 230, 0.22);   /* bordes sutiles, tono lavanda */
   --line-cream: rgba(182, 143, 230, 0.28);
+
+  /* Colores que antes estaban escritos a mano en las reglas: ahora son variables para poder
+     cambiar de tema (la versión morado y blanco solo redefine este bloque). */
+  --scheme: dark;                      /* color-scheme: controles nativos oscuros o claros */
+  --topbar-bg: rgba(16, 20, 25, 0.92);
+  --topbar-solid: #101419;             /* mismo color sin transparencia (borde del globito del carrito) */
+  --topbar-ink: #ffffff;               /* texto e iconos de la cabecera */
+  --topbar-nav: var(--ink);
+  --topbar-dim: var(--cream-dim);
+  --topbar-accent: var(--teal);
+  --topbar-chip: var(--surface-raised);
+  --topbar-line: var(--line);
+  --art-a: #2c1f40;                    /* fondo de la zona de la foto de la carta */
+  --art-b: #171320;
+  --badge-bg: rgba(16, 20, 25, 0.72);
+  --badge-ink: #ffffff;
+  --overlay: rgba(8, 6, 14, 0.72);
+  --hover-bg: rgba(255, 255, 255, 0.08);
+  --field-bg: rgba(255, 255, 255, 0.06);
+  --chip-active-bg: #ffffff;
+  --chip-active-fg: var(--cream);
+  --primary-hover: #8a4fc0;
+  --error-soft: #ffd2d4;
+  --status-shipped: #9fc2ff;
+  --row-detail: rgba(23, 19, 32, 0.55);
+  --glyph: rgba(231, 224, 242, 0.16);
+  --placeholder: #B3A6CC;
+  --card-shadow: none;
+  --ball-a: #e5d3fa;                   /* pelota del selector de precio */
+  --ball-b: #733C9E;
   --radius-card: 10px;
   --font-display: 'Zilla Slab', Georgia, serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -34,7 +64,7 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; color-scheme: dark; }
+html { scroll-behavior: smooth; color-scheme: var(--scheme); }
 
 body {
   margin: 0;
@@ -63,7 +93,7 @@ button, input, select {
 }
 
 /* El texto de ayuda de los campos (placeholder) también debe leerse: >= 4,5:1 sobre los fondos oscuros */
-::placeholder { color: #B3A6CC; opacity: 1; }
+::placeholder { color: var(--placeholder); opacity: 1; }
 
 :focus-visible {
   outline: 2px solid var(--teal);
@@ -75,9 +105,9 @@ button, input, select {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(16, 20, 25, 0.92);
+  background: var(--topbar-bg);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--topbar-line);
 }
 
 .topbar-inner {
@@ -101,14 +131,14 @@ button, input, select {
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--ink-strong);
+  color: var(--topbar-ink);
 }
 
-.brand-mark span { color: var(--teal); }
+.brand-mark span { color: var(--topbar-accent); }
 
 .brand-tag {
   font-size: 0.75rem;
-  color: var(--cream-dim);
+  color: var(--topbar-dim);
 }
 
 .topnav {
@@ -120,26 +150,60 @@ button, input, select {
 
 .topnav a {
   text-decoration: none;
-  color: var(--ink);
+  color: var(--topbar-nav);
   padding-bottom: 3px;
   border-bottom: 2px solid transparent;
 }
 
 .topnav a.active,
-.topnav a:hover { border-bottom-color: var(--teal); color: var(--ink-strong); }
+.topnav a:hover { border-bottom-color: var(--topbar-accent); color: var(--topbar-ink); }
 
-.cart-pill {
+/* Acciones de la derecha: administración (solo si la sesión es de administrador), carrito y sesión */
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+.icon-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
+  min-width: 42px;
+  height: 42px;
+  padding: 0 11px;
+  background: var(--topbar-chip);
+  border: 1px solid var(--topbar-line);
   border-radius: 999px;
-  padding: 8px 16px;
+  color: var(--topbar-ink);
   text-decoration: none;
-  color: var(--ink-strong);
   font-size: 0.9rem;
+  white-space: nowrap;
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
+
+.icon-btn:hover { border-color: var(--topbar-accent); transform: translateY(-1px); }
+.icon-btn.active { border-color: var(--topbar-accent); box-shadow: 0 0 0 1px var(--topbar-accent); }
+.icon-btn svg { width: 22px; height: 22px; flex: none; }
+
+/* El número del carrito va como globito sobre el icono */
+.icon-btn .cart-count { position: absolute; top: -6px; right: -6px; border: 2px solid var(--topbar-solid); }
+
+/* Saludo de la sesión iniciada: «Hola, Etienne» y una pokébola al lado */
+.session-btn .session-hello {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.session-btn.is-logged { padding: 0 8px 0 16px; }
+.session-btn .pokeball { animation: pokeball-bote 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
+
+@keyframes pokeball-bote {
+  0%, 82%, 100% { transform: translateY(0) rotate(0); }
+  88% { transform: translateY(-3px) rotate(-14deg); }
+  94% { transform: translateY(0) rotate(10deg); }
+}
+
+[hidden] { display: none !important; }
 
 .cart-count {
   background: var(--gold);
@@ -207,6 +271,8 @@ button, input, select {
 }
 
 .filter-group:first-of-type { border-top: none; padding-top: 0; }
+.filter-group.acc { padding: 0; }
+.filter-body > .filter-group.acc:first-child { border-top: none; }
 
 .filter-group label.group-label {
   display: block;
@@ -230,7 +296,7 @@ button, input, select {
   padding: 9px 10px;
   border-radius: 6px;
   border: 1px solid var(--line-cream);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--field-bg);
   color: var(--ink-on-cream);
 }
 
@@ -238,7 +304,7 @@ button, input, select {
    (normalmente blanco), así que hay que forzar fondo oscuro + texto claro
    también en <option>, o quedan invisibles hasta pasarles el mouse. */
 select {
-  color-scheme: dark;
+  color-scheme: var(--scheme);
 }
 
 select option {
@@ -254,7 +320,7 @@ select option {
 
 .chip {
   border: 1px solid var(--line-cream);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--field-bg);
   border-radius: 999px;
   padding: 6px 13px;
   font-size: 0.82rem;
@@ -263,9 +329,9 @@ select option {
 }
 
 .chip.is-active {
-  background: #fff;
-  color: var(--cream);
-  border-color: #fff;
+  background: var(--chip-active-bg);
+  color: var(--chip-active-fg);
+  border-color: var(--chip-active-bg);
 }
 
 .price-range-row {
@@ -294,7 +360,7 @@ select option {
   color: #ffffff;
 }
 
-.btn-primary:hover { background: #8a4fc0; }
+.btn-primary:hover { background: var(--primary-hover); }
 
 .btn-ghost {
   background: transparent;
@@ -371,7 +437,6 @@ select option {
   padding: 9px 14px;
 }
 
-.filter-rail .category-tabs + .filter-body > .filter-group:first-of-type { padding-top: 16px; }
 
 .results-meta {
   display: flex;
@@ -398,7 +463,11 @@ select option {
   flex-direction: column;
   position: relative;
   cursor: pointer;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
+
+.tcg-card:hover { transform: translateY(-4px); border-color: var(--teal); }
 
 .tcg-card.is-rare {
   border-image: linear-gradient(135deg, var(--gold), var(--teal), var(--gold)) 1;
@@ -406,7 +475,7 @@ select option {
 
 .tcg-card-art {
   aspect-ratio: 5 / 7;
-  background: linear-gradient(150deg, #2c1f40, #171320);
+  background: linear-gradient(150deg, var(--art-a), var(--art-b));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -420,9 +489,9 @@ select option {
   font-size: 0.68rem;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(16, 20, 25, 0.72);
+  background: var(--badge-bg);
   border: 1px solid var(--line);
-  color: var(--ink-strong);
+  color: var(--badge-ink);
 }
 
 .tcg-card-art .condition-badge {
@@ -439,7 +508,7 @@ select option {
 .tcg-card-art .placeholder-glyph {
   font-family: var(--font-display);
   font-size: 2.4rem;
-  color: rgba(231, 224, 242, 0.16);
+  color: var(--glyph);
 }
 
 .tcg-card-art img {
@@ -522,7 +591,7 @@ select option {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(8, 6, 14, 0.72);
+  background: var(--overlay);
   z-index: 50;
   align-items: center;
   justify-content: center;
@@ -533,7 +602,7 @@ select option {
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: 14px;
-  max-width: 720px;
+  max-width: 780px;
   width: 100%;
   max-height: 88vh;
   overflow-y: auto;
@@ -545,7 +614,7 @@ select option {
   position: absolute;
   top: 14px;
   right: 14px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--hover-bg);
   border: 1px solid var(--line);
   color: var(--ink-strong);
   width: 32px;
@@ -559,9 +628,11 @@ select option {
 
 .modal-grid {
   display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: 24px;
+  grid-template-columns: 260px 1fr;
+  gap: 28px;
 }
+
+.modal-left { min-width: 0; }
 
 .modal-art {
   aspect-ratio: 5 / 7;
@@ -774,7 +845,7 @@ table.data-table {
 
 .status-pill.pendiente { color: var(--status-pending); border-color: var(--status-pending); }
 .status-pill.pagado { color: var(--teal); border-color: var(--teal); }
-.status-pill.enviado { color: #9fc2ff; border-color: #9fc2ff; }
+.status-pill.enviado { color: var(--status-shipped); border-color: var(--status-shipped); }
 .status-pill.cancelado { color: var(--danger-text); border-color: var(--danger-text); }
 
 .form-inline {
@@ -825,7 +896,7 @@ td.row-actions button + button { margin-left: 8px; }
 
 /* --- Etapa 2: sesión, pedidos y avisos ------------------------------------- */
 .notice.is-error {
-  color: #ffd2d4;
+  color: var(--error-soft);
   background: rgba(229, 72, 77, 0.12);
   border-color: var(--rare-red);
 }
@@ -909,7 +980,7 @@ td.row-actions button + button { margin-left: 8px; }
 .order-body { padding: 4px 18px 16px; border-top: 1px solid var(--line); }
 .order-meta { color: var(--cream-dim); font-size: 0.8rem; margin-top: 8px; }
 .order-detail { padding: 6px 4px 10px; }
-.detalle-fila > td { background: rgba(23, 19, 32, 0.55); }
+.detalle-fila > td { background: var(--row-detail); }
 
 @media (max-width: 600px) {
   .order-card summary { grid-template-columns: 1fr auto; }
@@ -922,13 +993,10 @@ td.row-actions button + button { margin-left: 8px; }
   .filter-rail { position: static; }
   .field-row, .ship-options { grid-template-columns: 1fr; }
 
-  /* Cabecera: la marca y el carrito arriba, y los enlaces en una segunda fila
-     (antes desaparecían y no había cómo llegar a la cuenta ni al panel). */
-  .topbar-inner { flex-wrap: wrap; padding: 12px 16px; gap: 6px 16px; }
-  .topnav { display: flex; order: 3; flex: 0 0 100%; gap: 22px; font-size: 0.9rem; overflow-x: auto; white-space: nowrap; }
-  .topnav a { padding: 8px 0; }
-  .topnav a[href="checkout.html"] { display: none; } /* ya está el botón "Carrito" */
-  .cart-pill { white-space: nowrap; }
+  /* Cabecera: la marca a la izquierda y los iconos (administración, carrito y sesión) a la derecha.
+     El enlace «Catálogo» se oculta: la marca ya lleva al catálogo. */
+  .topbar-inner { padding: 10px 16px; gap: 10px; }
+  .topnav { display: none; }
   .shell { padding: 24px 16px 64px; }
 
   /* Filtros plegados por defecto; se abren con el botón */
@@ -944,6 +1012,9 @@ td.row-actions button + button { margin-left: 8px; }
 
 @media (max-width: 600px) {
   .brand-tag { display: none; }
+  .topbar-actions { gap: 8px; }
+  .session-btn .session-hello { max-width: 9ch; font-size: 0.82rem; }
+  .session-btn.is-logged { padding: 0 6px 0 11px; }
   h1 { font-size: 1.7rem; }
   .category-tabs { overflow-x: auto; }
   .tab-btn { white-space: nowrap; flex: 1 0 auto; }
@@ -958,7 +1029,7 @@ td.row-actions button + button { margin-left: 8px; }
   .tcg-card-art .condition-badge { right: 6px; }
   .modal-overlay { padding: 10px; }
   .modal-box { padding: 20px 16px; max-height: 92vh; }
-  .modal-art { max-width: 170px; margin: 0 auto; }
+  .modal-left { max-width: 200px; margin: 0 auto; }
   .panel { padding: 18px 16px; }
   .data-table th, .data-table td { padding: 8px 6px; }
   .table-hint { display: block; color: var(--cream-dim); font-size: 0.78rem; margin: 0 0 8px; }
@@ -967,4 +1038,259 @@ td.row-actions button + button { margin-left: 8px; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
+}
+
+
+/* =====================================================================
+   Apartados desplegables (filtros del catálogo y paneles del administrador)
+   Cabecera con título + valor elegido; el cuerpo se abre y se cierra con una animación suave.
+   ===================================================================== */
+.acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 13px 2px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.acc-title {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
+}
+
+.acc-value {
+  margin-left: auto;
+  max-width: 15ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--ink-on-cream);
+}
+
+.acc-chev {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 3px 2px;
+  border-right: 2px solid var(--cream-dim);
+  border-bottom: 2px solid var(--cream-dim);
+  transform: rotate(45deg);
+  transition: transform 0.25s ease;
+}
+
+.acc.is-open > .acc-head .acc-chev { transform: rotate(225deg); margin-bottom: 0; }
+.acc-head:hover .acc-title { color: var(--ink-on-cream); }
+
+.acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
+}
+
+.acc.is-open > .acc-panel { grid-template-rows: 1fr; }
+
+.acc-inner {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden; /* cerrado: sus botones no reciben el foco del teclado */
+  transition: visibility 0s linear 0.3s;
+}
+
+.acc.is-open > .acc-panel > .acc-inner { visibility: visible; transition-delay: 0s; }
+.acc-pad { padding: 2px 2px 16px; }
+
+/* Variante del panel de administración: una barra con título y el formulario escondido debajo */
+.acc.acc-admin {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  margin-bottom: 20px;
+}
+
+.acc-admin > .acc-head { padding: 14px 18px; }
+.acc-admin .acc-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--ink-strong);
+}
+.acc-admin .acc-value { color: var(--cream-dim); font-size: 0.8rem; max-width: none; }
+.acc-admin .acc-value::before { content: "Abrir formulario"; }
+.acc-admin.is-open .acc-value::before { content: "Cerrar formulario"; }
+.acc-admin .acc-chev { border-color: var(--ink-strong); }
+.acc-admin > .acc-panel > .acc-inner > .acc-pad { padding: 4px 18px 6px; }
+.acc-admin .form-inline { margin-bottom: 12px; }
+
+/* --- Selector de precio: barra con una pelota ----------------------------------- */
+.price-track { position: relative; margin: 36px 4px 0; }
+
+.price-track input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--gold) 0, var(--teal) var(--pct, 100%), var(--line-cream) var(--pct, 100%));
+  cursor: pointer;
+}
+
+.price-track input[type="range"]:focus-visible { outline-offset: 8px; }
+
+.price-track input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 8px; }
+.price-track input[type="range"]::-moz-range-track { background: transparent; height: 8px; }
+
+.price-track input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  background: radial-gradient(circle at 35% 30%, var(--ball-a), var(--ball-b) 72%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+  transition: transform 0.12s ease;
+}
+
+.price-track input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  margin-top: 0;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  background: radial-gradient(circle at 35% 30%, var(--ball-a), var(--ball-b) 72%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+}
+
+.price-track input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.18); cursor: grabbing; }
+
+/* Globito con el precio: sigue a la pelota */
+.price-bubble {
+  position: absolute;
+  bottom: 26px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.price-bubble::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--flecha, 0px));
+  top: 100%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--gold);
+}
+
+.price-scale {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 4px 0;
+  font-size: 0.72rem;
+  color: var(--cream-dim);
+}
+
+.filter-clear { margin-top: 14px; width: 100%; }
+.only-narrow { display: none; }
+
+/* --- Carta en 3D (ficha del producto) --------------------------------------------- */
+.card3d-scene {
+  perspective: 1100px;
+  animation: card3d-entrada 0.95s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+.card3d-tilt {
+  position: relative;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.12s ease-out;
+}
+
+.card3d-tilt.is-resting { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.card3d-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--flip, 0deg));
+  transition: transform 0.75s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.card3d-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: linear-gradient(150deg, var(--art-a), var(--art-b));
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 18px 38px rgba(20, 8, 40, 0.45);
+}
+
+.card3d-face.back { transform: rotateY(180deg); }
+.card3d-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.card3d-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 55%);
+  transition: opacity 0.2s ease;
+}
+
+.card3d-tilt:hover .card3d-glare { opacity: 1; }
+.card3d-hint { margin: 10px 0 0; font-size: 0.74rem; color: var(--cream-dim); text-align: center; }
+
+@keyframes card3d-entrada {
+  0%   { opacity: 0; transform: perspective(900px) translateY(46px) rotateY(-110deg) rotateX(16deg) scale(0.55); }
+  55%  { opacity: 1; }
+  100% { opacity: 1; transform: perspective(900px) translateY(0) rotateY(0) rotateX(0) scale(1); }
+}
+
+.modal-box { animation: modal-entrada 0.28s ease both; }
+@keyframes modal-entrada {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 880px) {
+  .only-narrow { display: inline-flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card3d-scene, .modal-box, .session-btn .pokeball { animation: none !important; }
+  .card3d-tilt, .card3d-flip, .acc-panel { transition: none !important; }
 }

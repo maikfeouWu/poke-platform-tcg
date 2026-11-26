@@ -277,6 +277,7 @@ document.getElementById('formProducto').addEventListener('submit', async (e) => 
     }
     e.target.reset();
     toggleCamposPorTipo();
+    alternarAcordeon(document.getElementById('accProducto'), false); // el formulario vuelve a plegarse
     if (fallidas.length) avisar(`Producto #${r.id_producto} creado, pero no se pudieron subir todas las fotos. Súbelas desde la tabla.`, 'error', fallidas);
     else avisar(`Producto #${r.id_producto} creado${fotos.length ? ' con sus fotos' : ''}.`);
     loadProductosAdmin();
@@ -356,6 +357,7 @@ document.getElementById('formUsuario').addEventListener('submit', async (e) => {
       rol: form.get('rol'),
     });
     e.target.reset();
+    alternarAcordeon(document.getElementById('accUsuario'), false);
     avisar('Usuario creado.');
     loadUsuariosAdmin();
   } catch (err) {
@@ -394,7 +396,7 @@ async function loadPedidos() {
   try {
     const pedidos = await apiGet('/ordenes');
     if (!pedidos.length) {
-      tbody.innerHTML = '<tr><td colspan="7">Aún no hay pedidos. Ve al catálogo, agrega productos al carrito y confirma la compra en "Carrito y checkout".</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7">Aún no hay pedidos. Ve al catálogo, agrega productos al carrito y confirma la compra con el icono del carrito.</td></tr>';
       return;
     }
     tbody.innerHTML = pedidos.map((o) => `

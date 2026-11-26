@@ -5,7 +5,7 @@
 // un vector de XSS almacenado).
 
 let currentTipo = 'single';
-let chipState = { rareza: '', idioma: '', expansion: '' };
+let chipState = { rareza: '', idioma: '', expansion: '', condicion: '', acabado: '' };
 let numeroBusqueda = 0; // descarta respuestas atrasadas si el usuario filtra rápido
 
 // El catálogo se carga de a 24 productos ("Cargar más"): con fotos de cientos de KB, bajar todo de
@@ -24,6 +24,12 @@ const groupIdioma = document.getElementById('groupIdioma');
 const groupCondicion = document.getElementById('groupCondicion');
 const groupAcabado = document.getElementById('groupAcabado');
 
+// Barra de precio (0 a 1 millón de pesos)
+const PRECIO_TOPE = 1000000;
+const selectorPrecio = document.getElementById('filterPrecio');
+const burbujaPrecio = document.getElementById('priceBubble');
+const resumenPrecio = document.getElementById('precioResumen');
+
 async function loadExpansiones() {
   const container = document.getElementById('chipsExpansion');
   try {
@@ -35,21 +41,25 @@ async function loadExpansiones() {
       chip.textContent = e.nombre_set; // textContent: no interpreta HTML
       container.appendChild(chip);
     });
-    setupChips('chipsExpansion', 'expansion');
   } catch (err) {
     console.error('No se pudieron cargar las expansiones', err);
   }
 }
 
+// Cada filtro es un apartado desplegable: al elegir una opción se anota en `chipState`, el título muestra
+// lo elegido y el apartado se cierra solo. Un único escuchador por apartado (delegación de eventos), así
+// también funcionan las opciones que se agregan después, como las expansiones que vienen de la API.
 function setupChips(containerId, key) {
   const container = document.getElementById(containerId);
-  container.querySelectorAll('.chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      container.querySelectorAll('.chip').forEach((c) => c.classList.remove('is-active'));
-      chip.classList.add('is-active');
-      chipState[key] = chip.dataset.value;
-      loadProductos();
-    });
+  const acc = container.closest('[data-acc]');
+  container.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip || !container.contains(chip)) return;
+    container.querySelectorAll('.chip').forEach((c) => c.classList.toggle('is-active', c === chip));
+    chipState[key] = chip.dataset.value;
+    acc.querySelector('[data-acc-value]').textContent = chip.textContent;
+    alternarAcordeon(acc, false);
+    loadProductos();
   });
 }
 
@@ -95,16 +105,13 @@ async function loadProductos({ siguiente = false } = {}) {
     if (chipState.expansion) params.set('id_expansion', chipState.expansion);
     if (chipState.rareza) params.set('rareza', chipState.rareza);
     if (chipState.idioma) params.set('idioma', chipState.idioma);
-    const condicion = document.getElementById('filterCondicion').value;
-    const acabado = document.getElementById('filterAcabado').value;
-    if (condicion) params.set('condicion', condicion);
-    if (acabado) params.set('acabado', acabado);
+    if (chipState.condicion) params.set('condicion', chipState.condicion);
+    if (chipState.acabado) params.set('acabado', chipState.acabado);
   }
 
-  const min = document.getElementById('filterPrecioMin')?.value;
-  const max = document.getElementById('filterPrecioMax')?.value;
-  if (min) params.set('precio_min', min);
-  if (max) params.set('precio_max', max);
+  // Barra de precio: en el extremo derecho (1.000.000) no se limita el precio.
+  const precioMax = Number(selectorPrecio.value);
+  if (precioMax < PRECIO_TOPE) params.set('precio_max', precioMax);
 
   // Nueva búsqueda: vuelve a la página 1. "Cargar más": pide la siguiente y la agrega al final.
   paginaActual = siguiente ? paginaActual + 1 : 1;
@@ -178,15 +185,69 @@ function setCategory(tipo) {
   loadProductos();
 }
 
-// --- Modal de especificaciones -------------------------------------------
+// --- Modal de especificaciones (con la carta en 3D) -------------------------------
 const modalOverlay = document.getElementById('productModal');
 const modalContent = document.getElementById('modalContent');
+const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 let numeroFicha = 0;
+
+// La carta aparece girando desde el costado, se inclina siguiendo el cursor (o el dedo) con un brillo
+// que la acompaña, y si tiene foto del reverso se puede girar para verla por detrás.
+function escenaCartaHTML(nombre, foto) {
+  return `
+    <div class="card3d-scene" id="cardScene">
+      <div class="card3d-tilt is-resting" id="cardTilt">
+        <div class="card3d-flip" id="cardFlip">
+          <div class="card3d-face front">
+            ${foto ? `<img id="modalImg" src="${esc(foto)}" alt="${esc(nombre)} (anverso)" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
+          </div>
+        </div>
+        <span class="card3d-glare"></span>
+      </div>
+    </div>`;
+}
+
+function activarInclinacion(escena) {
+  if (reducirMovimiento.matches) return;
+  const tilt = escena.querySelector('.card3d-tilt');
+  let cuadro = 0;
+  escena.addEventListener('pointermove', (e) => {
+    const r = escena.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    cancelAnimationFrame(cuadro);
+    cuadro = requestAnimationFrame(() => {
+      tilt.classList.remove('is-resting');
+      tilt.style.setProperty('--ry', `${((x - 0.5) * 30).toFixed(1)}deg`);
+      tilt.style.setProperty('--rx', `${((0.5 - y) * 24).toFixed(1)}deg`);
+      tilt.style.setProperty('--gx', `${(x * 100).toFixed(0)}%`);
+      tilt.style.setProperty('--gy', `${(y * 100).toFixed(0)}%`);
+    });
+  });
+  escena.addEventListener('pointerleave', () => {
+    cancelAnimationFrame(cuadro);
+    tilt.classList.add('is-resting');
+    tilt.style.setProperty('--rx', '0deg');
+    tilt.style.setProperty('--ry', '0deg');
+  });
+}
 
 async function openProductModal(id) {
   const miFicha = ++numeroFicha;
-  modalContent.innerHTML = '<p>Cargando ficha del producto…</p>';
+  // La carta se muestra ya, con la miniatura del listado; el resto de la ficha llega después.
+  const previo = productosVisibles.find((p) => String(p.id_producto) === String(id));
+  modalContent.innerHTML = `
+    <div class="modal-grid">
+      <div class="modal-left">
+        ${escenaCartaHTML(previo ? previo.nombre : '', previo ? fotoListado(previo) : null)}
+        <div id="cardControls"></div>
+      </div>
+      <div id="modalInfo"><p>Cargando ficha del producto…</p></div>
+    </div>`;
   modalOverlay.style.display = 'flex';
+  enlazarFallbackImagenes(modalContent);
+  activarInclinacion(document.getElementById('cardScene'));
+
   try {
     const p = await apiGet(`/productos/${encodeURIComponent(id)}`);
     if (miFicha !== numeroFicha) return;
@@ -202,48 +263,71 @@ async function openProductModal(id) {
     specs.push(['Stock disponible', p.cantidad_disponible]);
     if (p.precio_sugerido) specs.push(['Precio sugerido (mercado)', formatCLP(p.precio_sugerido)]);
 
-    modalContent.innerHTML = `
-      <div class="modal-grid">
-        <div>
-          <div class="modal-art">
-            ${p.imagen_url ? `<img id="modalImg" src="${esc(p.imagen_url)}" alt="${esc(p.nombre)} (anverso)" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
-          </div>
-          ${p.imagen_url && p.imagen_reverso_url ? `
-          <div class="art-toggle" role="group" aria-label="Lado de la carta">
-            <button type="button" class="btn btn-ghost on-dark btn-sm is-active" data-lado="anverso" data-src="${esc(p.imagen_url)}">Anverso</button>
-            <button type="button" class="btn btn-ghost on-dark btn-sm" data-lado="reverso" data-src="${esc(p.imagen_reverso_url)}">Reverso</button>
-          </div>` : ''}
+    document.getElementById('modalInfo').innerHTML = `
+      <h2>${esc(p.nombre)}</h2>
+      <p class="card-price" style="font-size:1.4rem; margin-bottom:14px;">${formatCLP(p.precio_actual)}</p>
+      <table class="spec-table">
+        ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+      </table>
+      ${p.descripcion ? `<p style="margin-top:16px;">${esc(p.descripcion)}</p>` : ''}
+      <button class="btn btn-primary btn-block" id="modalAddToCart" ${p.cantidad_disponible <= 0 ? 'disabled' : ''}>
+        ${p.cantidad_disponible <= 0 ? 'Sin stock disponible' : 'Añadir al carrito'}
+      </button>`;
+
+    // Foto completa del anverso: se descarga aparte y reemplaza a la miniatura cuando ya está lista.
+    const frente = modalContent.querySelector('.card3d-face.front');
+    if (p.imagen_url) {
+      const completa = new Image();
+      completa.onload = () => {
+        if (miFicha !== numeroFicha) return;
+        let img = document.getElementById('modalImg');
+        if (!img) {
+          frente.querySelector('.placeholder-glyph')?.remove();
+          img = document.createElement('img');
+          img.id = 'modalImg';
+          frente.appendChild(img);
+        }
+        img.src = p.imagen_url;
+        img.alt = `${p.nombre} (anverso)`;
+      };
+      completa.src = p.imagen_url;
+    }
+
+    // Reverso: segunda cara de la carta y botones para girarla.
+    if (p.imagen_url && p.imagen_reverso_url) {
+      const dorso = document.createElement('div');
+      dorso.className = 'card3d-face back';
+      dorso.innerHTML = `<img src="${esc(p.imagen_reverso_url)}" alt="${esc(p.nombre)} (reverso)" data-fallback>`;
+      document.getElementById('cardFlip').appendChild(dorso);
+      enlazarFallbackImagenes(dorso);
+
+      const controles = document.getElementById('cardControls');
+      controles.innerHTML = `
+        <div class="art-toggle" role="group" aria-label="Lado de la carta">
+          <button type="button" class="btn btn-ghost on-dark btn-sm is-active" data-lado="anverso">Anverso</button>
+          <button type="button" class="btn btn-ghost on-dark btn-sm" data-lado="reverso">Reverso</button>
         </div>
-        <div>
-          <h2>${esc(p.nombre)}</h2>
-          <p class="card-price" style="font-size:1.4rem; margin-bottom:14px;">${formatCLP(p.precio_actual)}</p>
-          <table class="spec-table">
-            ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
-          </table>
-          ${p.descripcion ? `<p style="margin-top:16px;">${esc(p.descripcion)}</p>` : ''}
-          <button class="btn btn-primary btn-block" id="modalAddToCart" ${p.cantidad_disponible <= 0 ? 'disabled' : ''}>
-            ${p.cantidad_disponible <= 0 ? 'Sin stock disponible' : 'Añadir al carrito'}
-          </button>
-        </div>
-      </div>
-    `;
-    enlazarFallbackImagenes(modalContent);
-    modalContent.querySelectorAll('.art-toggle [data-lado]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const img = document.getElementById('modalImg');
-        if (!img) return;
-        img.src = btn.dataset.src;
-        img.alt = `${p.nombre} (${btn.dataset.lado})`;
-        modalContent.querySelectorAll('.art-toggle [data-lado]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        <p class="card3d-hint">Haz clic en la carta para girarla.</p>`;
+      const flip = document.getElementById('cardFlip');
+      const botones = controles.querySelectorAll('[data-lado]');
+      const girar = (lado) => {
+        flip.style.setProperty('--flip', lado === 'reverso' ? '180deg' : '0deg');
+        botones.forEach((b) => b.classList.toggle('is-active', b.dataset.lado === lado));
+      };
+      botones.forEach((b) => b.addEventListener('click', () => girar(b.dataset.lado)));
+      document.getElementById('cardScene').addEventListener('click', () => {
+        girar(flip.style.getPropertyValue('--flip') === '180deg' ? 'anverso' : 'reverso');
       });
-    });
+    }
+
     document.getElementById('modalAddToCart')?.addEventListener('click', () => {
       addToCart({ ...p, tipo_producto: p.tipo_producto });
       closeModal();
     });
   } catch (err) {
     if (miFicha !== numeroFicha) return;
-    modalContent.innerHTML = `<p>No se pudo cargar la ficha del producto. ${esc(err.error || '')}</p>`;
+    const info = document.getElementById('modalInfo');
+    if (info) info.innerHTML = `<p>No se pudo cargar la ficha del producto. ${esc(err.error || '')}</p>`;
   }
 }
 
@@ -265,8 +349,6 @@ document.getElementById('categoryTabs').addEventListener('click', (e) => {
   if (btn) setCategory(btn.dataset.tipo);
 });
 
-document.getElementById('applyFilters').addEventListener('click', loadProductos);
-
 // En pantallas angostas el panel de filtros empezaría ocupando todo el alto de la
 // pantalla y empujaría los productos fuera de la vista: por eso aparece plegado y
 // se abre con un botón. En pantallas anchas el botón no se muestra (CSS).
@@ -278,17 +360,77 @@ function plegarFiltros(plegar) {
   filterToggle.textContent = plegar ? 'Mostrar filtros' : 'Ocultar filtros';
 }
 filterToggle.addEventListener('click', () => plegarFiltros(filterRail.classList.contains('is-open')));
-document.getElementById('applyFilters').addEventListener('click', () => {
-  if (pantallaAngosta.matches) {
-    plegarFiltros(true);
-    document.querySelector('.results-meta').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-});
-document.getElementById('filterCondicion').addEventListener('change', loadProductos);
-document.getElementById('filterAcabado').addEventListener('change', loadProductos);
 
+// «Ver resultados» (solo en pantallas angostas): cierra el panel y lleva a los productos.
+document.getElementById('applyFilters').addEventListener('click', () => {
+  plegarFiltros(true);
+  document.querySelector('.results-meta').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+// --- Barra de precio: 0 a 1.000.000, con una pelota que se arrastra -------------------
+const TAMANO_PELOTA = 26; // px, igual que en el CSS
+let esperaPrecio = 0;
+
+function textoPrecio(valor) {
+  return valor >= PRECIO_TOPE ? 'Sin límite' : `Hasta ${formatCLP(valor)}`;
+}
+
+function dibujarPrecio() {
+  const valor = Number(selectorPrecio.value);
+  const pct = (valor / PRECIO_TOPE) * 100;
+  selectorPrecio.style.setProperty('--pct', `${pct}%`);
+  // El globito sigue el centro de la pelota (la pelota no sale del borde de la barra).
+  burbujaPrecio.textContent = valor >= PRECIO_TOPE ? 'Sin límite' : formatCLP(valor);
+  // El globito sigue a la pelota, pero sin salirse de la barra (en los extremos se corría y se cortaba).
+  const ancho = burbujaPrecio.parentElement.clientWidth;
+  if (ancho > 0) {
+    const centro = (pct / 100) * (ancho - TAMANO_PELOTA) + TAMANO_PELOTA / 2;
+    const mitad = burbujaPrecio.offsetWidth / 2;
+    const izq = Math.min(Math.max(centro, mitad - 4), ancho + 4 - mitad);
+    burbujaPrecio.style.left = `${izq}px`;
+    burbujaPrecio.style.setProperty('--flecha', `${centro - izq}px`);
+  } else {
+    burbujaPrecio.style.left = `calc(${pct}% + ${(0.5 - pct / 100) * TAMANO_PELOTA}px)`;
+  }
+  selectorPrecio.setAttribute('aria-valuetext', textoPrecio(valor));
+  resumenPrecio.textContent = textoPrecio(valor);
+}
+
+// Mientras se arrastra solo se actualiza el globito; la búsqueda se hace al soltar (o tras una pausa).
+selectorPrecio.addEventListener('input', () => {
+  dibujarPrecio();
+  clearTimeout(esperaPrecio);
+  esperaPrecio = setTimeout(loadProductos, 350);
+});
+selectorPrecio.addEventListener('change', () => {
+  clearTimeout(esperaPrecio);
+  loadProductos();
+});
+
+// --- Limpiar filtros ----------------------------------------------------------------------
+document.getElementById('clearFilters').addEventListener('click', () => {
+  chipState = { rareza: '', idioma: '', expansion: '', condicion: '', acabado: '' };
+  document.querySelectorAll('#filterBody .chip-row').forEach((fila) => {
+    const chips = fila.querySelectorAll('.chip');
+    chips.forEach((c, i) => c.classList.toggle('is-active', i === 0));
+    fila.closest('[data-acc]').querySelector('[data-acc-value]').textContent = chips[0].textContent;
+  });
+  selectorPrecio.value = String(PRECIO_TOPE);
+  dibujarPrecio();
+  document.querySelectorAll('#filterBody [data-acc]').forEach((a) => alternarAcordeon(a, false));
+  loadProductos();
+});
+
+setupChips('chipsExpansion', 'expansion');
 setupChips('chipsRareza', 'rareza');
 setupChips('chipsIdioma', 'idioma');
+setupChips('chipsCondicion', 'condicion');
+setupChips('chipsAcabado', 'acabado');
+dibujarPrecio();
+window.addEventListener('resize', dibujarPrecio);
+// Con los filtros ocultos (móvil) la barra mide 0 px: se vuelve a dibujar el globito al mostrarlos.
+['filterToggle'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('click', () => requestAnimationFrame(dibujarPrecio)); });
+document.querySelector('#groupPrecio > .acc-head').addEventListener('click', () => requestAnimationFrame(dibujarPrecio));
 
 loadExpansiones();
 setCategory('single');

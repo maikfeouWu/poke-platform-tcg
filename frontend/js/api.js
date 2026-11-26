@@ -28,6 +28,7 @@ function getSession() {
 function setSession({ token, usuario }) {
   localStorage.setItem(SESSION_KEY, JSON.stringify({ token, ...usuario }));
   reflectSessionInTopbar();
+  verificarAdminEnCabecera();
 }
 
 function clearSession() {
@@ -40,11 +41,46 @@ const isAdmin = () => {
   return Boolean(s && s.rol === 'administrador');
 };
 
+// Cabecera: el icono de sesión muestra «Hola, <nombre>» con una pokébola cuando hay sesión iniciada,
+// y el icono de administración NO se muestra hasta que el servidor confirme que la cuenta es de
+// administrador (ver verificarAdminEnCabecera). El nombre se escribe con textContent: nunca como HTML.
 function reflectSessionInTopbar() {
-  const link = document.querySelector('a[href="cuenta.html"]');
-  if (!link) return;
+  const enlace = document.getElementById('sessionLink');
+  if (!enlace) return;
   const session = getSession();
-  link.textContent = session ? `Hola, ${session.nombre.split(' ')[0]}` : 'Mi cuenta';
+  const saludo = document.getElementById('sessionHello');
+  const nombre = session && session.nombre ? String(session.nombre).trim().split(/\s+/)[0] : '';
+  const conSesion = Boolean(session && nombre);
+
+  enlace.classList.toggle('is-logged', conSesion);
+  // Los <svg> no tienen la propiedad .hidden (solo los elementos HTML): se usa el atributo.
+  document.getElementById('sessionIcon').toggleAttribute('hidden', conSesion);
+  document.getElementById('sessionBall').toggleAttribute('hidden', !conSesion);
+  saludo.hidden = !conSesion;
+  saludo.textContent = conSesion ? `Hola, ${nombre}` : '';
+  enlace.title = conSesion ? 'Mi cuenta' : 'Iniciar sesión';
+  enlace.setAttribute('aria-label', conSesion ? `Hola, ${nombre}. Ir a mi cuenta` : 'Iniciar sesión');
+
+  // Sin sesión, o con una sesión que no es de administrador, el icono de administración se oculta ya.
+  const admin = document.getElementById('adminLink');
+  if (admin && !isAdmin()) admin.hidden = true;
+}
+
+// Pregunta al servidor quién es la persona con sesión y muestra el icono de administración solo si
+// su rol es «administrador». No se confía en lo guardado en el navegador (se puede editar a mano).
+async function verificarAdminEnCabecera() {
+  const admin = document.getElementById('adminLink');
+  if (!admin) return;
+  const session = getSession();
+  if (!session || !session.token) { admin.hidden = true; return; }
+  try {
+    const yo = await apiGet('/auth/me');
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ token: session.token, ...yo }));
+    reflectSessionInTopbar();
+    admin.hidden = yo.rol !== 'administrador';
+  } catch {
+    admin.hidden = true; // sin conexión o sesión vencida: ante la duda, no se muestra
+  }
 }
 
 // --- Llamadas a la API ------------------------------------------------------
@@ -218,6 +254,24 @@ function enlazarFallbackImagenes(raiz) {
   });
 }
 
+// --- Apartados desplegables ------------------------------------------------------
+// Marcado: <div class="acc" data-acc> <button class="acc-head">…</button> <div class="acc-panel">…</div> </div>
+function alternarAcordeon(acc, abrir) {
+  const abierto = abrir === undefined ? !acc.classList.contains('is-open') : abrir;
+  acc.classList.toggle('is-open', abierto);
+  const cabecera = acc.querySelector(':scope > .acc-head');
+  if (cabecera) cabecera.setAttribute('aria-expanded', String(abierto));
+}
+
+function iniciarAcordeones(raiz = document) {
+  raiz.querySelectorAll('[data-acc]').forEach((acc) => {
+    const cabecera = acc.querySelector(':scope > .acc-head');
+    if (!cabecera || cabecera.dataset.accListo) return;
+    cabecera.dataset.accListo = '1';
+    cabecera.addEventListener('click', () => alternarAcordeon(acc));
+  });
+}
+
 // Páginas a las que se puede volver después de iniciar sesión (lista cerrada:
 // evita usar el parámetro ?volver= como redirección abierta).
 const DESTINOS_VOLVER = ['index.html', 'checkout.html', 'admin.html'];
@@ -225,4 +279,6 @@ const DESTINOS_VOLVER = ['index.html', 'checkout.html', 'admin.html'];
 document.addEventListener('DOMContentLoaded', () => {
   updateCartCount();
   reflectSessionInTopbar();
+  verificarAdminEnCabecera();
+  iniciarAcordeones();
 });

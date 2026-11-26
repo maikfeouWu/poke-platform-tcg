@@ -115,7 +115,7 @@ poke-platform-tcg/
 │   └── .env.example         # plantilla de configuración
 ├── frontend/
 │   ├── index.html           # Catálogo y ficha de producto
-│   ├── checkout.html        # Carrito y checkout
+│   ├── checkout.html        # Carrito y checkout (se entra por el icono del carrito)
 │   ├── cuenta.html          # Registro, inicio de sesión y "Mis pedidos"
 │   ├── admin.html           # Panel de administración: productos, usuarios y pedidos
 │   ├── css/style.css        # Tema oscuro violeta
