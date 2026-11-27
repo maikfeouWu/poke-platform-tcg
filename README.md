@@ -118,7 +118,8 @@ poke-platform-tcg/
 │   ├── checkout.html        # Carrito y checkout (se entra por el icono del carrito)
 │   ├── cuenta.html          # Registro, inicio de sesión y "Mis pedidos"
 │   ├── admin.html           # Panel de administración: productos, usuarios y pedidos
-│   ├── css/style.css        # Tema oscuro violeta
+│   ├── css/style.css        # Tema oscuro violeta (colores como variables en :root)
+│   ├── img/                 # reverso-pokemon.webp: reverso común de las cartas (ver «Créditos de imágenes»)
 │   └── js/                  # api.js (sesión JWT) · catalogo.js · checkout.js · cuenta.js · admin.js
 ├── database/
 │   ├── relacional/          # Etapa 1: esquema, datos y las 13 consultas en SQL

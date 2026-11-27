@@ -33,7 +33,6 @@
   --topbar-bg: rgba(16, 20, 25, 0.92);
   --topbar-solid: #101419;             /* mismo color sin transparencia (borde del globito del carrito) */
   --topbar-ink: #ffffff;               /* texto e iconos de la cabecera */
-  --topbar-nav: var(--ink);
   --topbar-dim: var(--cream-dim);
   --topbar-accent: var(--teal);
   --topbar-chip: var(--surface-raised);
@@ -55,7 +54,6 @@
   --placeholder: #B3A6CC;
   --card-shadow: none;
   --btn-edge: #4a2470;                 /* canto inferior de los botones (da la sensación de relieve) */
-  --btn-edge-ghost: rgba(0, 0, 0, 0.45);
   --btn-edge-danger: #8c1c22;
   --ball-a: #e5d3fa;                   /* pelota del selector de precio */
   --ball-b: #733C9E;
@@ -143,23 +141,6 @@ button, input, select {
   font-size: 0.75rem;
   color: var(--topbar-dim);
 }
-
-.topnav {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  font-size: 0.92rem;
-}
-
-.topnav a {
-  text-decoration: none;
-  color: var(--topbar-nav);
-  padding-bottom: 3px;
-  border-bottom: 2px solid transparent;
-}
-
-.topnav a.active,
-.topnav a:hover { border-bottom-color: var(--topbar-accent); color: var(--topbar-ink); }
 
 /* Acciones de la derecha: administración (solo si la sesión es de administrador), carrito y sesión */
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
@@ -287,12 +268,6 @@ button, input, select {
   margin-bottom: 8px;
 }
 
-.required-tag {
-  color: var(--danger-text);
-  font-weight: 700;
-  margin-left: 4px;
-}
-
 .filter-group select,
 .filter-group input[type="number"] {
   width: 100%;
@@ -335,11 +310,6 @@ select option {
   background: var(--chip-active-bg);
   color: var(--chip-active-fg);
   border-color: var(--chip-active-bg);
-}
-
-.price-range-row {
-  display: flex;
-  gap: 8px;
 }
 
 .btn {
@@ -389,8 +359,6 @@ select option {
 .load-more-row { display: flex; justify-content: center; margin: 24px 0 8px; }
 
 /* Ficha del producto: alternar anverso / reverso */
-.art-toggle { display: flex; gap: 8px; margin-top: 10px; }
-.art-toggle .btn { flex: 1; }
 
 /* Panel admin: miniaturas y subida de fotos por producto */
 .fotos-celda { white-space: nowrap; }
@@ -439,7 +407,6 @@ select option {
   border-radius: 8px;
   padding: 9px 14px;
 }
-
 
 .results-meta {
   display: flex;
@@ -637,18 +604,6 @@ select option {
 
 .modal-left { min-width: 0; }
 
-.modal-art {
-  aspect-ratio: 5 / 7;
-  background: linear-gradient(150deg, #2c1f40, #171320);
-  border-radius: var(--radius-card);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.modal-art img { width: 100%; height: 100%; object-fit: cover; }
-
 .spec-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .spec-table th, .spec-table td {
   text-align: left;
@@ -811,12 +766,6 @@ select option {
 
 /* --- Admin -------------------------------------------------------------- */
 .admin-tabs { display: flex; gap: 10px; margin-bottom: 24px; }
-
-.admin-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
-}
 
 table.data-table {
   width: 100%;
@@ -999,7 +948,6 @@ td.row-actions button + button { margin-left: 8px; }
   /* Cabecera: la marca a la izquierda y los iconos (administración, carrito y sesión) a la derecha.
      El enlace «Catálogo» se oculta: la marca ya lleva al catálogo. */
   .topbar-inner { padding: 10px 16px; gap: 10px; }
-  .topnav { display: none; }
   .shell { padding: 24px 16px 64px; }
 
   /* Filtros plegados por defecto; se abren con el botón */
@@ -1042,7 +990,6 @@ td.row-actions button + button { margin-left: 8px; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
-
 
 /* =====================================================================
    Apartados desplegables (filtros del catálogo y paneles del administrador)
@@ -1297,7 +1244,6 @@ td.row-actions button + button { margin-left: 8px; }
   .card3d-scene, .modal-box, .session-btn .pokeball { animation: none !important; }
   .card3d-tilt, .card3d-flip, .acc-panel { transition: none !important; }
 }
-
 
 /* ==========================================================================
    Botones con un relieve sutil: degradado suave, canto fino y se hunden un poco al apretar
