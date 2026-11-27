@@ -136,16 +136,16 @@ async function loadProductosAdmin() {
         <td><input type="number" min="0" data-field="cantidad_disponible" value="${esc(p.cantidad_disponible)}" style="width:64px;${ESTILO_INPUT}"></td>
         <td><input type="text" data-field="imagen_url" value="${esc(p.imagen_url ?? '')}" placeholder="https://…" style="width:104px;${ESTILO_INPUT}"></td>
         <td class="fotos-celda">
-          ${['anverso', 'reverso'].map((lado) => {
-            const url = lado === 'anverso' ? (p.imagen_miniatura_url || p.imagen_url) : p.imagen_reverso_url;
+          ${(() => {
+            const url = p.imagen_miniatura_url || p.imagen_url;
             return `<div class="foto-slot">
-              ${url ? `<img src="${esc(url)}" alt="${lado} de ${esc(p.nombre)}" width="36" height="50" loading="lazy">` : '<span class="foto-vacia" aria-hidden="true">—</span>'}
-              <label class="btn btn-ghost on-dark btn-sm">${lado === 'anverso' ? 'Anverso' : 'Reverso'}
-                <input type="file" hidden accept="image/jpeg,image/png,image/webp" data-foto="${lado}" data-id="${esc(p.id_producto)}">
+              ${url ? `<img src="${esc(url)}" alt="Foto de ${esc(p.nombre)}" width="36" height="50" loading="lazy">` : '<span class="foto-vacia" aria-hidden="true">—</span>'}
+              <label class="btn btn-ghost on-dark btn-sm">Foto
+                <input type="file" hidden accept="image/jpeg,image/png,image/webp" data-foto="anverso" data-id="${esc(p.id_producto)}">
               </label>
-              ${url ? `<button class="btn btn-ghost on-dark btn-sm" data-quitar-foto="${lado}" data-id="${esc(p.id_producto)}" title="Quitar la foto del ${lado}">✕</button>` : ''}
+              ${url ? `<button class="btn btn-ghost on-dark btn-sm" data-quitar-foto="anverso" data-id="${esc(p.id_producto)}" title="Quitar la foto">✕</button>` : ''}
             </div>`;
-          }).join('')}
+          })()}
         </td>
         <td><input type="text" data-field="descripcion" value="${esc(p.descripcion ?? '')}" placeholder="Descripción…" style="width:110px;${ESTILO_INPUT}"></td>
         <td class="row-actions">
@@ -263,7 +263,7 @@ document.getElementById('formProducto').addEventListener('submit', async (e) => 
   }
 
   // Las fotos se validan ANTES de crear el producto, para no dejarlo a medias por un archivo inválido.
-  const fotos = [['anverso', document.getElementById('fotoAnverso').files[0]], ['reverso', document.getElementById('fotoReverso').files[0]]].filter(([, f]) => f);
+  const fotos = [['anverso', document.getElementById('fotoAnverso').files[0]]].filter(([, f]) => f);
   for (const [lado, archivo] of fotos) {
     const problema = validarFoto(archivo);
     if (problema) { avisar(`Foto del ${lado}: ${problema}`, 'error'); return; }
@@ -279,7 +279,7 @@ document.getElementById('formProducto').addEventListener('submit', async (e) => 
     toggleCamposPorTipo();
     alternarAcordeon(document.getElementById('accProducto'), false); // el formulario vuelve a plegarse
     if (fallidas.length) avisar(`Producto #${r.id_producto} creado, pero no se pudieron subir todas las fotos. Súbelas desde la tabla.`, 'error', fallidas);
-    else avisar(`Producto #${r.id_producto} creado${fotos.length ? ' con sus fotos' : ''}.`);
+    else avisar(`Producto #${r.id_producto} creado${fotos.length ? ' con su foto' : ''}.`);
     loadProductosAdmin();
   } catch (err) {
     marcarCamposConError(e.target, err);

@@ -269,3 +269,7 @@ buscando el producto por nombre y set para completar `precio_sugerido` automáti
 La lista completa, con su justificación, está en
 [docs/API.md](docs/API.md#73-riesgos-conocidos-y-mejoras-pendientes) y en la sección
 [Limitaciones conocidas](docs/API.md#84-limitaciones-conocidas).
+
+## Créditos de imágenes
+
+- `frontend/img/reverso-pokemon.webp`: reverso de carta usado como imagen por defecto en la ficha de producto. Es una recreación de la artista AtomicmonkeyTCG (DeviantArt); se retiró la marca de agua del archivo por pedido del equipo, y el crédito queda aquí. Pokémon y su diseño de reverso son marca de The Pokémon Company; se usa solo con fines académicos.

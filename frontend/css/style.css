@@ -54,6 +54,9 @@
   --glyph: rgba(231, 224, 242, 0.16);
   --placeholder: #B3A6CC;
   --card-shadow: none;
+  --btn-edge: #4a2470;                 /* canto inferior de los botones (da la sensación de relieve) */
+  --btn-edge-ghost: rgba(0, 0, 0, 0.45);
+  --btn-edge-danger: #8c1c22;
   --ball-a: #e5d3fa;                   /* pelota del selector de precio */
   --ball-b: #733C9E;
   --radius-card: 10px;
@@ -1293,4 +1296,150 @@ td.row-actions button + button { margin-left: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .card3d-scene, .modal-box, .session-btn .pokeball { animation: none !important; }
   .card3d-tilt, .card3d-flip, .acc-panel { transition: none !important; }
+}
+
+
+/* ==========================================================================
+   Botones con profundidad: degradado, canto inferior y se "hunden" al apretar
+   ========================================================================== */
+.btn, .tab-btn, .chip, .add-btn, .filter-toggle, .modal-close {
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #8a4fc0 0%, var(--gold) 100%);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 0 var(--btn-edge), 0 8px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #9a5fd0 0%, var(--primary-hover) 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--btn-edge), 0 11px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn-ghost {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 3px 0 var(--btn-edge-ghost), 0 6px 10px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.btn-ghost:hover:not(:disabled) { transform: translateY(-1px); background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)); }
+
+.btn-danger {
+  background: linear-gradient(180deg, #dc4248 0%, var(--danger-bg) 100%);
+  box-shadow: 0 3px 0 var(--btn-edge-danger), 0 6px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.btn-sm.btn-primary, .btn-sm.btn-danger, .btn-sm.btn-ghost { box-shadow: 0 2px 0 var(--btn-edge), 0 4px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.btn-sm.btn-danger { box-shadow: 0 2px 0 var(--btn-edge-danger), 0 4px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.btn-sm.btn-ghost { box-shadow: 0 2px 0 var(--btn-edge-ghost), 0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+
+/* Al apretar: baja y el canto casi desaparece */
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-edge), 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.25); }
+.btn-sm:active:not(:disabled) { transform: translateY(2px); }
+.btn:disabled { box-shadow: none; transform: none; }
+
+.tab-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.01)), var(--surface-raised);
+  box-shadow: 0 3px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.tab-btn:hover { transform: translateY(-1px); }
+.tab-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge-ghost); }
+.tab-btn.is-active {
+  background: linear-gradient(180deg, #8a4fc0, var(--gold));
+  box-shadow: 0 3px 0 var(--btn-edge), 0 6px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.chip { box-shadow: 0 2px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.chip:hover:not(.is-active) { transform: translateY(-1px); }
+.chip:active { transform: translateY(2px); box-shadow: none; }
+.chip.is-active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.22); }
+
+.add-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)), var(--surface);
+  box-shadow: 0 3px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.add-btn:hover { transform: translateY(-1px); }
+.add-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge-ghost); }
+
+.filter-toggle { box-shadow: 0 2px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.filter-toggle:active { transform: translateY(2px); box-shadow: none; }
+
+.icon-btn { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+
+/* ==========================================================================
+   Ficha de producto (estilo tienda): precio, cantidad, comprar y descripción desplegable
+   ========================================================================== */
+.modal-box { max-width: 880px; }
+.modal-grid { grid-template-columns: 290px 1fr; gap: 32px; }
+
+.pdp-title {
+  margin: 0 36px 14px 0;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  line-height: 1.12;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.pdp-price-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.pdp-old { font-size: 1.05rem; color: var(--cream-dim); text-decoration: line-through; }
+.pdp-price { font-size: 2.15rem; font-weight: 600; line-height: 1.1; color: var(--ink-strong); }
+.pdp-badge {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1c1226;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.pdp-tax { margin: 8px 0 0; font-size: 0.85rem; color: var(--cream-dim); }
+
+.pdp-qty-label { display: block; margin: 18px 0 6px; font-size: 0.85rem; color: var(--cream-dim); }
+.qty-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field-bg);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+.qty-stepper button {
+  width: 44px;
+  height: 46px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-strong);
+  font-size: 1.25rem;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.qty-stepper button:hover:not(:disabled) { background: var(--hover-bg); }
+.qty-stepper button:active:not(:disabled) { transform: scale(0.9); }
+.qty-stepper button:disabled { opacity: 0.35; cursor: not-allowed; }
+.qty-stepper output { min-width: 46px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ink-strong); }
+.pdp-stock { margin: 8px 0 0; font-size: 0.8rem; color: var(--cream-dim); }
+.pdp-stock.is-low { color: var(--status-pending); }
+
+.pdp-actions { display: grid; gap: 14px; margin: 18px 0 20px; }
+.pdp-actions .btn { width: 100%; margin: 0; padding: 14px 18px; font-size: 1rem; }
+
+.acc.acc-pdp {
+  background: var(--field-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  margin-bottom: 12px;
+}
+.acc-pdp > .acc-head { padding: 14px 16px; }
+.acc-pdp .acc-title { font-size: 0.92rem; text-transform: none; letter-spacing: 0.01em; color: var(--teal); }
+.acc-pdp .acc-chev { border-color: var(--teal); }
+.acc-pdp > .acc-panel > .acc-inner > .acc-pad { padding: 0 16px 8px; }
+.pdp-desc p { margin: 0 0 10px; color: var(--ink); line-height: 1.5; }
+.pdp-desc ul { margin: 0 0 10px; padding-left: 20px; color: var(--ink); line-height: 1.55; }
+.pdp-desc li { margin-bottom: 4px; }
+
+@media (max-width: 760px) {
+  .modal-grid { grid-template-columns: 1fr; gap: 20px; }
+  .pdp-title { font-size: 1.5rem; }
+  .pdp-price { font-size: 1.8rem; }
 }

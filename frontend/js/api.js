@@ -149,11 +149,12 @@ function saveCart(cart) {
   updateCartCount();
 }
 
-function addToCart(producto) {
+function addToCart(producto, cantidad = 1) {
+  const n = Math.min(99, Math.max(1, Math.floor(Number(cantidad)) || 1));
   const cart = getCart();
   const existing = cart.find((i) => i.id_producto === producto.id_producto);
   if (existing) {
-    existing.cantidad += 1;
+    existing.cantidad = Math.min(99, existing.cantidad + n);
   } else {
     cart.push({
       id_producto: producto.id_producto,
@@ -161,7 +162,7 @@ function addToCart(producto) {
       precio_actual: producto.precio_actual,
       tipo_producto: producto.tipo_producto || producto.tipo,
       imagen_url: producto.imagen_url || null,
-      cantidad: 1,
+      cantidad: n,
     });
   }
   saveCart(cart);

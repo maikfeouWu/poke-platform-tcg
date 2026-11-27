@@ -190,6 +190,28 @@ const modalOverlay = document.getElementById('productModal');
 const modalContent = document.getElementById('modalContent');
 const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 let numeroFicha = 0;
+const REVERSO_POR_DEFECTO = 'img/reverso-pokemon.webp';
+
+// La descripción es texto libre: las líneas que empiezan con "-", "*" o "•" salen como viñetas
+// y el resto como párrafos. Todo se escapa con esc() antes de usar innerHTML.
+function descripcionHTML(texto) {
+  const lineas = String(texto || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lineas.length) return '<p>Sin descripción adicional.</p>';
+  let html = '';
+  let abierta = false;
+  lineas.forEach((l) => {
+    const m = l.match(/^[-*•]\s+(.*)$/);
+    if (m) {
+      if (!abierta) { html += '<ul>'; abierta = true; }
+      html += `<li>${esc(m[1])}</li>`;
+    } else {
+      if (abierta) { html += '</ul>'; abierta = false; }
+      html += `<p>${esc(l)}</p>`;
+    }
+  });
+  if (abierta) html += '</ul>';
+  return html;
+}
 
 // La carta aparece girando desde el costado, se inclina siguiendo el cursor (o el dedo) con un brillo
 // que la acompaña, y si tiene foto del reverso se puede girar para verla por detrás.
@@ -263,16 +285,50 @@ async function openProductModal(id) {
     specs.push(['Stock disponible', p.cantidad_disponible]);
     if (p.precio_sugerido) specs.push(['Precio sugerido (mercado)', formatCLP(p.precio_sugerido)]);
 
+    const sinStock = p.cantidad_disponible <= 0;
+    const maxCant = Math.max(1, Math.min(99, p.cantidad_disponible));
+    // Precio tachado: solo si el precio de mercado sugerido es mayor que el de la tienda.
+    const hayOferta = Number(p.precio_sugerido) > Number(p.precio_actual);
+
     document.getElementById('modalInfo').innerHTML = `
-      <h2>${esc(p.nombre)}</h2>
-      <p class="card-price" style="font-size:1.4rem; margin-bottom:14px;">${formatCLP(p.precio_actual)}</p>
-      <table class="spec-table">
-        ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
-      </table>
-      ${p.descripcion ? `<p style="margin-top:16px;">${esc(p.descripcion)}</p>` : ''}
-      <button class="btn btn-primary btn-block" id="modalAddToCart" ${p.cantidad_disponible <= 0 ? 'disabled' : ''}>
-        ${p.cantidad_disponible <= 0 ? 'Sin stock disponible' : 'Añadir al carrito'}
-      </button>`;
+      <h2 class="pdp-title">${esc(p.nombre)}</h2>
+      <div class="pdp-price-row">
+        ${hayOferta ? `<span class="pdp-old">${formatCLP(p.precio_sugerido)}</span>` : ''}
+        <span class="pdp-price">${formatCLP(p.precio_actual)}</span>
+        ${hayOferta ? '<span class="pdp-badge">Oferta</span>' : ''}
+      </div>
+      <p class="pdp-tax">Impuesto incluido.</p>
+      ${sinStock ? '<p class="pdp-stock is-low">Sin stock disponible por ahora.</p>' : `
+      <span class="pdp-qty-label" id="qtyLabel">Cantidad</span>
+      <div class="qty-stepper" role="group" aria-labelledby="qtyLabel">
+        <button type="button" id="qtyMenos" aria-label="Disminuir cantidad" disabled>−</button>
+        <output id="qtyValor" aria-live="polite">1</output>
+        <button type="button" id="qtyMas" aria-label="Aumentar cantidad" ${maxCant <= 1 ? 'disabled' : ''}>+</button>
+      </div>
+      <p class="pdp-stock ${p.cantidad_disponible <= 3 ? 'is-low' : ''}">${p.cantidad_disponible === 1 ? 'Queda 1 disponible.' : `${p.cantidad_disponible} disponibles.`}</p>`}
+      <div class="pdp-actions">
+        <button class="btn btn-primary" id="modalAddToCart" ${sinStock ? 'disabled' : ''}>Agregar al carrito</button>
+        <button class="btn btn-ghost on-dark" id="modalBuyNow" ${sinStock ? 'disabled' : ''}>Comprar ahora</button>
+      </div>
+      <div class="acc acc-pdp is-open" data-acc>
+        <button type="button" class="acc-head" aria-expanded="true">
+          <span class="acc-title">Descripción y contenido</span><span class="acc-chev" aria-hidden="true"></span>
+        </button>
+        <div class="acc-panel"><div class="acc-inner"><div class="acc-pad">
+          <div class="pdp-desc">${descripcionHTML(p.descripcion)}</div>
+        </div></div></div>
+      </div>
+      <div class="acc acc-pdp" data-acc>
+        <button type="button" class="acc-head" aria-expanded="false">
+          <span class="acc-title">Detalles del producto</span><span class="acc-chev" aria-hidden="true"></span>
+        </button>
+        <div class="acc-panel"><div class="acc-inner"><div class="acc-pad">
+          <table class="spec-table">
+            ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+          </table>
+        </div></div></div>
+      </div>`;
+    iniciarAcordeones(document.getElementById('modalInfo'));
 
     // Foto completa del anverso: se descarga aparte y reemplaza a la miniatura cuando ya está lista.
     const frente = modalContent.querySelector('.card3d-face.front');
@@ -293,11 +349,11 @@ async function openProductModal(id) {
       completa.src = p.imagen_url;
     }
 
-    // Reverso: segunda cara de la carta y botones para girarla.
-    if (p.imagen_url && p.imagen_reverso_url) {
+    // Reverso: todas las cartas muestran el mismo reverso (img/reverso-pokemon.webp). Ya no se sube uno por producto.
+    {
       const dorso = document.createElement('div');
       dorso.className = 'card3d-face back';
-      dorso.innerHTML = `<img src="${esc(p.imagen_reverso_url)}" alt="${esc(p.nombre)} (reverso)" data-fallback>`;
+      dorso.innerHTML = `<img src="${REVERSO_POR_DEFECTO}" alt="${esc(p.nombre)} (reverso)" data-fallback>`;
       document.getElementById('cardFlip').appendChild(dorso);
       enlazarFallbackImagenes(dorso);
 
@@ -320,9 +376,28 @@ async function openProductModal(id) {
       });
     }
 
+    // Cantidad
+    let cantidad = 1;
+    const valor = document.getElementById('qtyValor');
+    const menos = document.getElementById('qtyMenos');
+    const mas = document.getElementById('qtyMas');
+    const pintarCantidad = () => {
+      valor.textContent = cantidad;
+      menos.disabled = cantidad <= 1;
+      mas.disabled = cantidad >= maxCant;
+    };
+    if (valor) {
+      menos.addEventListener('click', () => { cantidad = Math.max(1, cantidad - 1); pintarCantidad(); });
+      mas.addEventListener('click', () => { cantidad = Math.min(maxCant, cantidad + 1); pintarCantidad(); });
+    }
+
     document.getElementById('modalAddToCart')?.addEventListener('click', () => {
-      addToCart({ ...p, tipo_producto: p.tipo_producto });
+      addToCart({ ...p, tipo_producto: p.tipo_producto }, cantidad);
       closeModal();
+    });
+    document.getElementById('modalBuyNow')?.addEventListener('click', () => {
+      addToCart({ ...p, tipo_producto: p.tipo_producto }, cantidad);
+      window.location.href = 'checkout.html';
     });
   } catch (err) {
     if (miFicha !== numeroFicha) return;
