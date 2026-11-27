@@ -217,7 +217,7 @@ function descripcionHTML(texto) {
 // que la acompaña, y si tiene foto del reverso se puede girar para verla por detrás.
 function escenaCartaHTML(nombre, foto) {
   return `
-    <div class="card3d-scene" id="cardScene">
+    <div class="card3d-scene" id="cardScene" tabindex="0" role="img" aria-label="Carta en 3D: arrastra para girarla, o usa las flechas del teclado">
       <div class="card3d-tilt is-resting" id="cardTilt">
         <div class="card3d-flip" id="cardFlip">
           <div class="card3d-face front">
@@ -229,28 +229,93 @@ function escenaCartaHTML(nombre, foto) {
     </div>`;
 }
 
+// Interacción con la carta:
+//  - Con el mouse sobre la carta se inclina un poco siguiendo el cursor (con un brillo).
+//  - Si se arrastra (mouse o dedo) la carta gira libremente para ver el frente y el reverso; al soltar,
+//    se acomoda sola en la cara más cercana. Un clic sin arrastrar le da la vuelta.
+//  - Con teclado: flechas izquierda/derecha, Enter o espacio la giran.
 function activarInclinacion(escena) {
-  if (reducirMovimiento.matches) return;
   const tilt = escena.querySelector('.card3d-tilt');
+  const flip = escena.querySelector('.card3d-flip');
   let cuadro = 0;
+  let giro = 0;          // ángulo actual del giro (grados; 0 = frente, 180 = reverso, 360 = frente...)
+  let arrastrando = false;
+  let movido = false;
+  let inicio = { x: 0, y: 0, giro: 0 };
+  let ultimo = { x: 0, t: 0, v: 0 };
+
+  const poner = (valor) => { giro = valor; flip.style.setProperty('--flip', `${valor}deg`); };
+  const acomodar = (extra = 0) => {
+    // cara más cercana (con un empujón según la velocidad del arrastre)
+    poner(Math.round((giro + extra) / 180) * 180);
+    tilt.style.setProperty('--rx', '0deg');
+  };
+  const darVuelta = (sentido = 1) => {
+    flip.classList.remove('is-dragging');
+    poner(Math.round(giro / 180) * 180 + 180 * sentido);
+  };
+
+  escena.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    arrastrando = true;
+    movido = false;
+    inicio = { x: e.clientX, y: e.clientY, giro };
+    ultimo = { x: e.clientX, t: performance.now(), v: 0 };
+    escena.setPointerCapture(e.pointerId);
+    escena.classList.add('is-grabbing');
+  });
+
   escena.addEventListener('pointermove', (e) => {
     const r = escena.getBoundingClientRect();
+    if (arrastrando) {
+      const dx = e.clientX - inicio.x;
+      const dy = e.clientY - inicio.y;
+      if (!movido && Math.hypot(dx, dy) > 6) { movido = true; flip.classList.add('is-dragging'); tilt.classList.remove('is-resting'); }
+      if (!movido) return;
+      const ahora = performance.now();
+      if (ahora > ultimo.t) ultimo.v = (e.clientX - ultimo.x) / (ahora - ultimo.t); // px por ms
+      ultimo.x = e.clientX; ultimo.t = ahora;
+      poner(inicio.giro + dx * 0.8);
+      tilt.style.setProperty('--ry', '0deg');
+      tilt.style.setProperty('--rx', `${Math.max(-28, Math.min(28, -dy * 0.3)).toFixed(1)}deg`);
+      return;
+    }
+    if (reducirMovimiento.matches || e.pointerType !== 'mouse') return;
     const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     cancelAnimationFrame(cuadro);
     cuadro = requestAnimationFrame(() => {
       tilt.classList.remove('is-resting');
-      tilt.style.setProperty('--ry', `${((x - 0.5) * 30).toFixed(1)}deg`);
-      tilt.style.setProperty('--rx', `${((0.5 - y) * 24).toFixed(1)}deg`);
+      tilt.style.setProperty('--ry', `${((x - 0.5) * 24).toFixed(1)}deg`);
+      tilt.style.setProperty('--rx', `${((0.5 - y) * 18).toFixed(1)}deg`);
       tilt.style.setProperty('--gx', `${(x * 100).toFixed(0)}%`);
       tilt.style.setProperty('--gy', `${(y * 100).toFixed(0)}%`);
     });
   });
+
+  const soltar = () => {
+    if (!arrastrando) return;
+    arrastrando = false;
+    escena.classList.remove('is-grabbing');
+    flip.classList.remove('is-dragging');
+    tilt.classList.add('is-resting');
+    if (movido) acomodar(Math.max(-1, Math.min(1, ultimo.v)) * 50);
+    else darVuelta();
+  };
+  escena.addEventListener('pointerup', soltar);
+  escena.addEventListener('pointercancel', soltar);
+
   escena.addEventListener('pointerleave', () => {
+    if (arrastrando) return;
     cancelAnimationFrame(cuadro);
     tilt.classList.add('is-resting');
     tilt.style.setProperty('--rx', '0deg');
     tilt.style.setProperty('--ry', '0deg');
+  });
+
+  escena.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); darVuelta(-1); }
+    else if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); darVuelta(1); }
   });
 }
 
@@ -312,20 +377,13 @@ async function openProductModal(id) {
       </div>
       <div class="acc acc-pdp is-open" data-acc>
         <button type="button" class="acc-head" aria-expanded="true">
-          <span class="acc-title">Descripción y contenido</span><span class="acc-chev" aria-hidden="true"></span>
-        </button>
-        <div class="acc-panel"><div class="acc-inner"><div class="acc-pad">
-          <div class="pdp-desc">${descripcionHTML(p.descripcion)}</div>
-        </div></div></div>
-      </div>
-      <div class="acc acc-pdp" data-acc>
-        <button type="button" class="acc-head" aria-expanded="false">
           <span class="acc-title">Detalles del producto</span><span class="acc-chev" aria-hidden="true"></span>
         </button>
         <div class="acc-panel"><div class="acc-inner"><div class="acc-pad">
           <table class="spec-table">
             ${specs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
           </table>
+          ${p.descripcion ? `<div class="pdp-desc">${descripcionHTML(p.descripcion)}</div>` : ''}
         </div></div></div>
       </div>`;
     iniciarAcordeones(document.getElementById('modalInfo'));
@@ -357,23 +415,8 @@ async function openProductModal(id) {
       document.getElementById('cardFlip').appendChild(dorso);
       enlazarFallbackImagenes(dorso);
 
-      const controles = document.getElementById('cardControls');
-      controles.innerHTML = `
-        <div class="art-toggle" role="group" aria-label="Lado de la carta">
-          <button type="button" class="btn btn-ghost on-dark btn-sm is-active" data-lado="anverso">Anverso</button>
-          <button type="button" class="btn btn-ghost on-dark btn-sm" data-lado="reverso">Reverso</button>
-        </div>
-        <p class="card3d-hint">Haz clic en la carta para girarla.</p>`;
-      const flip = document.getElementById('cardFlip');
-      const botones = controles.querySelectorAll('[data-lado]');
-      const girar = (lado) => {
-        flip.style.setProperty('--flip', lado === 'reverso' ? '180deg' : '0deg');
-        botones.forEach((b) => b.classList.toggle('is-active', b.dataset.lado === lado));
-      };
-      botones.forEach((b) => b.addEventListener('click', () => girar(b.dataset.lado)));
-      document.getElementById('cardScene').addEventListener('click', () => {
-        girar(flip.style.getPropertyValue('--flip') === '180deg' ? 'anverso' : 'reverso');
-      });
+      document.getElementById('cardControls').innerHTML =
+        '<p class="card3d-hint">Arrastra la carta para girarla y ver el reverso.</p>';
     }
 
     // Cantidad

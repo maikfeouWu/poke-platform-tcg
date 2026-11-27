@@ -1300,71 +1300,83 @@ td.row-actions button + button { margin-left: 8px; }
 
 
 /* ==========================================================================
-   Botones con profundidad: degradado, canto inferior y se "hunden" al apretar
+   Botones con un relieve sutil: degradado suave, canto fino y se hunden un poco al apretar
    ========================================================================== */
 .btn, .tab-btn, .chip, .add-btn, .filter-toggle, .modal-close {
   transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #8a4fc0 0%, var(--gold) 100%);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 4px 0 var(--btn-edge), 0 8px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, #7f47ae 0%, var(--gold) 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 0 var(--btn-edge), 0 4px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #9a5fd0 0%, var(--primary-hover) 100%);
+  background: linear-gradient(180deg, #8a50bd 0%, var(--primary-hover) 100%);
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--btn-edge), 0 11px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 3px 0 var(--btn-edge), 0 6px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
+/* Botón de contorno: borde lavanda tenue en vez de blanco */
 .btn-ghost {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
-  box-shadow: 0 3px 0 var(--btn-edge-ghost), 0 6px 10px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-color: var(--line-cream);
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), 0 3px 6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-.btn-ghost:hover:not(:disabled) { transform: translateY(-1px); background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)); }
+.btn-ghost:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--teal); background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); }
 
 .btn-danger {
-  background: linear-gradient(180deg, #dc4248 0%, var(--danger-bg) 100%);
-  box-shadow: 0 3px 0 var(--btn-edge-danger), 0 6px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #d13a40 0%, var(--danger-bg) 100%);
+  box-shadow: 0 2px 0 var(--btn-edge-danger), 0 4px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-.btn-sm.btn-primary, .btn-sm.btn-danger, .btn-sm.btn-ghost { box-shadow: 0 2px 0 var(--btn-edge), 0 4px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
-.btn-sm.btn-danger { box-shadow: 0 2px 0 var(--btn-edge-danger), 0 4px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
-.btn-sm.btn-ghost { box-shadow: 0 2px 0 var(--btn-edge-ghost), 0 4px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.btn-sm.btn-primary { box-shadow: 0 1px 0 var(--btn-edge), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.btn-sm.btn-danger { box-shadow: 0 1px 0 var(--btn-edge-danger), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.btn-sm.btn-ghost { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28), 0 2px 5px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
 
-/* Al apretar: baja y el canto casi desaparece */
-.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-edge), 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.25); }
-.btn-sm:active:not(:disabled) { transform: translateY(2px); }
+/* Al apretar: baja un poco y el canto casi desaparece */
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 var(--btn-edge), 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.2); }
 .btn:disabled { box-shadow: none; transform: none; }
 
 .tab-btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.01)), var(--surface-raised);
-  box-shadow: 0 3px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0)), var(--surface-raised);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .tab-btn:hover { transform: translateY(-1px); }
-.tab-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge-ghost); }
+.tab-btn:active { transform: translateY(1px); box-shadow: 0 0 0 rgba(0, 0, 0, 0.26); }
 .tab-btn.is-active {
-  background: linear-gradient(180deg, #8a4fc0, var(--gold));
-  box-shadow: 0 3px 0 var(--btn-edge), 0 6px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, #7f47ae, var(--gold));
+  box-shadow: 0 2px 0 var(--btn-edge), 0 3px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-.chip { box-shadow: 0 2px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.chip { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
 .chip:hover:not(.is-active) { transform: translateY(-1px); }
-.chip:active { transform: translateY(2px); box-shadow: none; }
-.chip.is-active { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.22); }
+.chip:active { transform: translateY(1px); box-shadow: none; }
+.chip.is-active { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.18); }
 
 .add-btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)), var(--surface);
-  box-shadow: 0 3px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0)), var(--surface);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 .add-btn:hover { transform: translateY(-1px); }
-.add-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge-ghost); }
+.add-btn:active { transform: translateY(1px); box-shadow: none; }
 
-.filter-toggle { box-shadow: 0 2px 0 var(--btn-edge-ghost), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
-.filter-toggle:active { transform: translateY(2px); box-shadow: none; }
+.filter-toggle { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.filter-toggle:active { transform: translateY(1px); box-shadow: none; }
 
-.icon-btn { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.icon-btn { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.icon-btn:active { transform: translateY(1px); box-shadow: none; }
+
+/* Carta en 3D: se agarra y se gira con el mouse o el dedo */
+.card3d-scene { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.card3d-scene.is-grabbing { cursor: grabbing; }
+.card3d-scene:focus-visible { outline: 2px solid var(--teal); outline-offset: 6px; border-radius: var(--radius-card); }
+.card3d-flip.is-dragging { transition: none; }
+.card3d-face img { -webkit-user-drag: none; pointer-events: none; }
+.pdp-desc { margin-top: 14px; }
+.pdp-badge { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.qty-stepper { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2); }
 
 /* ==========================================================================
    Ficha de producto (estilo tienda): precio, cantidad, comprar y descripción desplegable
