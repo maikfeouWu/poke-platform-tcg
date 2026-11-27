@@ -106,6 +106,54 @@ test('checkout: descuenta stock, calcula el total en el servidor y guarda precio
   assert.equal(orden.json.items[0].precio_historico, 29400);
 });
 
+test('cancelar un pedido devuelve todo el stock; reactivarlo lo descuenta otra vez y se puede eliminar', async () => {
+  // Producto 9 (Pidgey, 40 uds): un cliente se lleva todas
+  await col('productos').updateOne({ _id: 9 }, { $set: { cantidad_disponible: 40 } });
+  const compra = await api('POST', '/api/ordenes', { token: cliente, body: { metodo_envio: 'retiro', items: [{ id_producto: 9, cantidad: 40 }] } });
+  assert.equal(compra.status, 201);
+  const id = compra.json.id_orden;
+  const stock = async () => (await col('productos').findOne({ _id: 9 })).cantidad_disponible;
+  assert.equal(await stock(), 0);
+
+  // Cancelar devuelve las 40 unidades, y cancelar otra vez no las suma de nuevo
+  let r = await api('PUT', `/api/ordenes/${id}/estado`, { token: admin, body: { estado: 'cancelado' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.stock, 'devuelto');
+  assert.equal(await stock(), 40);
+  r = await api('PUT', `/api/ordenes/${id}/estado`, { token: admin, body: { estado: 'cancelado' } });
+  assert.equal(r.json.stock, 'sin_cambios');
+  assert.equal(await stock(), 40);
+
+  // Reactivar sin stock suficiente: 409 y el pedido sigue cancelado
+  await col('productos').updateOne({ _id: 9 }, { $set: { cantidad_disponible: 5 } });
+  r = await api('PUT', `/api/ordenes/${id}/estado`, { token: admin, body: { estado: 'pagado' } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.codigo, 'SIN_STOCK');
+  assert.equal((await col('ordenes').findOne({ _id: id })).estado, 'cancelado');
+  assert.equal(await stock(), 5);
+
+  // Reactivar con stock: se vuelve a descontar
+  await col('productos').updateOne({ _id: 9 }, { $set: { cantidad_disponible: 40 } });
+  r = await api('PUT', `/api/ordenes/${id}/estado`, { token: admin, body: { estado: 'pagado' } });
+  assert.equal(r.json.stock, 'descontado');
+  assert.equal(await stock(), 0);
+
+  // Pasar a "enviado" no mueve stock; eliminar un pedido ya enviado tampoco lo devuelve
+  r = await api('PUT', `/api/ordenes/${id}/estado`, { token: admin, body: { estado: 'enviado' } });
+  assert.equal(r.json.stock, 'sin_cambios');
+  r = await api('DELETE', `/api/ordenes/${id}`, { token: admin });
+  assert.equal(r.json.stock, 'sin_cambios');
+  assert.equal(await stock(), 0);
+
+  // Eliminar un pedido pagado (aún no despachado) sí devuelve el stock
+  await col('productos').updateOne({ _id: 9 }, { $set: { cantidad_disponible: 40 } });
+  const otra = await api('POST', '/api/ordenes', { token: cliente, body: { metodo_envio: 'retiro', items: [{ id_producto: 9, cantidad: 3 }] } });
+  assert.equal(await stock(), 37);
+  r = await api('DELETE', `/api/ordenes/${otra.json.id_orden}`, { token: admin });
+  assert.equal(r.json.stock, 'devuelto');
+  assert.equal(await stock(), 40);
+});
+
 test('checkout: si otra compra se lleva el stock a mitad de camino, se devuelve lo ya descontado', async () => {
   // Producto 9 (Pidgey, 40 uds) y producto 7 (Rayquaza, 1 ud)
   const stock9 = (await col('productos').findOne({ _id: 9 })).cantidad_disponible;

@@ -76,11 +76,12 @@ function cardTemplate(p) {
   if (p.tipo_accesorio) metaBits.push(`${p.tipo_accesorio}${p.marca ? ' · ' + p.marca : ''}`);
 
   return `
-    <article class="tcg-card ${isRare ? 'is-rare' : ''}" data-open="${esc(p.id_producto)}">
+    <article class="tcg-card ${isRare ? 'is-rare' : ''} ${p.tipo_producto === 'single' || currentTipo === 'single' ? 'is-single' : ''}" data-open="${esc(p.id_producto)}">
       <div class="tcg-card-art">
         ${p.rareza ? `<span class="rarity-badge">${esc(p.rareza)}</span>` : ''}
         ${p.condicion ? `<span class="condition-badge">${esc(p.condicion)}</span>` : ''}
-        ${fotoListado(p) ? `<img src="${esc(fotoListado(p))}" alt="${esc(p.nombre)}" width="300" height="420" loading="lazy" decoding="async" data-fallback>` : ''}
+        ${fotoListado(p) ? `<img class="art-main" src="${esc(fotoListado(p))}" alt="${esc(p.nombre)}" width="300" height="420" loading="lazy" decoding="async" data-fallback>` : ''}
+        ${p.imagen_reverso_url ? `<img class="art-alt" src="${esc(p.imagen_reverso_url)}" alt="" aria-hidden="true" width="300" height="420" loading="lazy" decoding="async">` : ''}
         <span class="placeholder-glyph" style="${fotoListado(p) ? 'display:none;' : ''}">⬡</span>
       </div>
       <div class="tcg-card-body">
@@ -124,6 +125,7 @@ async function loadProductos({ siguiente = false } = {}) {
   try {
     const { datos, total } = await apiGetPagina(`/productos?${params.toString()}`);
     if (miBusqueda !== numeroBusqueda) return; // llegó una respuesta más nueva
+    if (!siguiente) revelados.clear();
     productosVisibles = siguiente ? productosVisibles.concat(datos) : datos;
     renderGrid(productosVisibles, total);
   } catch (err) {
@@ -154,6 +156,7 @@ function renderGrid(productos, total) {
   loadMore.disabled = false;
   grid.innerHTML = productos.map(cardTemplate).join('');
   enlazarFallbackImagenes(grid);
+  prepararAparicion(productos);
 
   grid.querySelectorAll('[data-add]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -171,6 +174,62 @@ function renderGrid(productos, total) {
 }
 
 loadMore.addEventListener('click', () => loadProductos({ siguiente: true }));
+
+// --- Animación al bajar: cada tarjeta aparece suave cuando entra en pantalla --------------
+// Las tarjetas que ya se habían mostrado (por ejemplo al pulsar «Cargar más», que vuelve a dibujar la
+// lista) no se animan de nuevo. Con «reducir movimiento» activado en el sistema no se anima nada.
+const revelados = new Set();
+let observadorAparicion = null;
+
+function prepararAparicion(productos) {
+  if (observadorAparicion) observadorAparicion.disconnect();
+  if (reducirMovimiento.matches || !('IntersectionObserver' in window)) return;
+  observadorAparicion = new IntersectionObserver((entradas) => {
+    entradas.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-in');
+      observadorAparicion.unobserve(e.target);
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' });
+
+  let nuevas = 0;
+  grid.querySelectorAll('.tcg-card').forEach((card, i) => {
+    const id = card.dataset.open;
+    if (revelados.has(id)) return;
+    revelados.add(id);
+    card.classList.add('reveal');
+    card.style.setProperty('--d', `${Math.min(nuevas % 4, 3) * 70}ms`); // escalonado por fila de 4
+    nuevas += 1;
+    observadorAparicion.observe(card);
+  });
+}
+
+// --- Zoom al pasar el mouse: la foto se acerca hacia donde está el cursor; en las cartas sueltas la
+// tarjeta además se ladea un poco (efecto «ver la carta desde otro ángulo»). Solo con mouse.
+let cuadroZoom = 0;
+grid.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const card = e.target.closest('.tcg-card');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  cancelAnimationFrame(cuadroZoom);
+  cuadroZoom = requestAnimationFrame(() => {
+    card.style.setProperty('--zx', `${(x * 100).toFixed(0)}%`);
+    card.style.setProperty('--zy', `${Math.min(100, y * 140).toFixed(0)}%`);
+    if (card.classList.contains('is-single') && !reducirMovimiento.matches) {
+      card.style.setProperty('--ty', `${((x - 0.5) * 10).toFixed(1)}deg`);
+      card.style.setProperty('--tx', `${((0.5 - y) * 8).toFixed(1)}deg`);
+    }
+  });
+});
+grid.addEventListener('pointerout', (e) => {
+  const card = e.target.closest('.tcg-card');
+  if (!card || card.contains(e.relatedTarget)) return;
+  card.style.removeProperty('--tx');
+  card.style.removeProperty('--ty');
+});
 
 function setCategory(tipo) {
   currentTipo = tipo;

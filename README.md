@@ -261,7 +261,7 @@ buscando el producto por nombre y set para completar `precio_sugerido` automáti
 
 ## Limitaciones conocidas y próximos pasos
 
-- Cancelar o eliminar un pedido **no devuelve el stock** automáticamente.
+- Al cancelar un pedido (o eliminar uno pendiente/pagado) el stock **sí se devuelve**; esa devolución no es una transacción de base de datos (ver `docs/API.md`, 8.4).
 - El pago es simulado y no hay verificación de email ni recuperación de contraseña.
 - No hay *refresh tokens*: cerrar sesión solo borra el token del navegador.
 - Los límites de uso se guardan en la memoria del servidor (se reinician con él).

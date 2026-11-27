@@ -420,8 +420,10 @@ async function loadPedidos() {
     tbody.querySelectorAll('[data-estado]').forEach((sel) => {
       sel.addEventListener('change', async () => {
         try {
-          await apiSend('PUT', `/ordenes/${sel.dataset.estado}/estado`, { estado: sel.value });
-          avisar(`Pedido #${sel.dataset.estado} marcado como "${sel.value}".`);
+          const r = await apiSend('PUT', `/ordenes/${sel.dataset.estado}/estado`, { estado: sel.value });
+          const nota = r.stock === 'devuelto' ? ' El stock de sus productos se devolvió al inventario.'
+            : r.stock === 'descontado' ? ' Se volvió a descontar su stock del inventario.' : '';
+          avisar(`Pedido #${sel.dataset.estado} marcado como "${sel.value}".${nota}`);
           loadPedidos();
         } catch (err) {
           manejarError(err, 'No se pudo actualizar el estado.');
@@ -455,10 +457,10 @@ async function loadPedidos() {
     tbody.querySelectorAll('[data-del-orden]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.delOrden;
-        if (!confirm(`¿Eliminar el pedido #${id}? Esto también libera cualquier producto que estuviera bloqueado por esta venta.`)) return;
+        if (!confirm(`¿Eliminar el pedido #${id}? Si estaba pendiente o pagado, su stock vuelve al inventario. También libera cualquier producto que estuviera bloqueado por esta venta.`)) return;
         try {
-          await apiSend('DELETE', `/ordenes/${id}`);
-          avisar(`Pedido #${id} eliminado.`);
+          const r = await apiSend('DELETE', `/ordenes/${id}`);
+          avisar(`Pedido #${id} eliminado.${r.stock === 'devuelto' ? ' Su stock se devolvió al inventario.' : ''}`);
           loadPedidos();
         } catch (err) {
           manejarError(err, 'No se pudo eliminar el pedido.');

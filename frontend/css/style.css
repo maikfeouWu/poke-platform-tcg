@@ -53,6 +53,15 @@
   --glyph: rgba(231, 224, 242, 0.16);
   --placeholder: #B3A6CC;
   --card-shadow: none;
+  --tint-a: rgba(115, 60, 158, 0.12);
+  --tint-b: rgba(182, 143, 230, 0.1);
+  --tint-c: rgba(182, 143, 230, 0.14);
+  --tint-d: rgba(182, 143, 230, 0.06);
+  --shadow-card3d: rgba(20, 8, 40, 0.45);
+  --shadow-flat: rgba(20, 8, 40, 0.35);
+  --danger-hi: #d13a40;
+  --btn-hi: #7f47ae;                   /* parte alta (más clara) del degradado de los botones */
+  --btn-hi-hover: #8a50bd;
   --btn-edge: #4a2470;                 /* canto inferior de los botones (da la sensación de relieve) */
   --btn-edge-danger: #8c1c22;
   --ball-a: #e5d3fa;                   /* pelota del selector de precio */
@@ -744,7 +753,7 @@ select option {
 .notice {
   font-size: 0.78rem;
   color: var(--cream-dim);
-  background: rgba(115, 60, 158, 0.12);
+  background: var(--tint-a);
   border: 1px solid var(--gold-soft);
   border-radius: 7px;
   padding: 10px 12px;
@@ -761,7 +770,7 @@ select option {
 /* Al llevar un aviso a la pantalla, que no quede tapado por la cabecera fija */
 #resultBanner, .admin-notice, .results-meta { scroll-margin-top: 130px; }
 
-.result-banner.success { border-color: var(--teal); background: rgba(182, 143, 230, 0.1); }
+.result-banner.success { border-color: var(--teal); background: var(--tint-b); }
 .result-banner.error { border-color: var(--rare-red); background: rgba(229, 72, 77, 0.1); }
 
 /* --- Admin -------------------------------------------------------------- */
@@ -855,7 +864,7 @@ td.row-actions button + button { margin-left: 8px; }
 
 .notice.is-ok {
   color: var(--ink-strong);
-  background: rgba(182, 143, 230, 0.14);
+  background: var(--tint-c);
   border-color: var(--teal);
 }
 
@@ -925,7 +934,7 @@ td.row-actions button + button { margin-left: 8px; }
 }
 
 .order-card summary::-webkit-details-marker { display: none; }
-.order-card summary:hover { background: rgba(182, 143, 230, 0.06); }
+.order-card summary:hover { background: var(--tint-d); }
 .order-id { color: var(--ink-strong); font-weight: 600; }
 .order-date { color: var(--cream-dim); font-size: 0.84rem; }
 .order-total { font-family: var(--font-display); color: var(--ink-strong); }
@@ -1206,7 +1215,7 @@ td.row-actions button + button { margin-left: 8px; }
   background: linear-gradient(150deg, var(--art-a), var(--art-b));
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  box-shadow: 0 18px 38px rgba(20, 8, 40, 0.45);
+  box-shadow: 0 18px 38px var(--shadow-card3d);
 }
 
 .card3d-face.back { transform: rotateY(180deg); }
@@ -1253,12 +1262,12 @@ td.row-actions button + button { margin-left: 8px; }
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #7f47ae 0%, var(--gold) 100%);
+  background: linear-gradient(180deg, var(--btn-hi) 0%, var(--gold) 100%);
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 2px 0 var(--btn-edge), 0 4px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #8a50bd 0%, var(--primary-hover) 100%);
+  background: linear-gradient(180deg, var(--btn-hi-hover) 0%, var(--primary-hover) 100%);
   transform: translateY(-1px);
   box-shadow: 0 3px 0 var(--btn-edge), 0 6px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
@@ -1273,7 +1282,7 @@ td.row-actions button + button { margin-left: 8px; }
 .btn-ghost:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--teal); background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); }
 
 .btn-danger {
-  background: linear-gradient(180deg, #d13a40 0%, var(--danger-bg) 100%);
+  background: linear-gradient(180deg, var(--danger-hi) 0%, var(--danger-bg) 100%);
   box-shadow: 0 2px 0 var(--btn-edge-danger), 0 4px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
@@ -1292,7 +1301,7 @@ td.row-actions button + button { margin-left: 8px; }
 .tab-btn:hover { transform: translateY(-1px); }
 .tab-btn:active { transform: translateY(1px); box-shadow: 0 0 0 rgba(0, 0, 0, 0.26); }
 .tab-btn.is-active {
-  background: linear-gradient(180deg, #7f47ae, var(--gold));
+  background: linear-gradient(180deg, var(--btn-hi), var(--gold));
   box-shadow: 0 2px 0 var(--btn-edge), 0 3px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
@@ -1411,6 +1420,52 @@ td.row-actions button + button { margin-left: 8px; }
   overflow: hidden;
   border-radius: var(--radius-card);
   background: linear-gradient(150deg, var(--art-a), var(--art-b));
-  box-shadow: 0 10px 24px rgba(20, 8, 40, 0.35);
+  box-shadow: 0 10px 24px var(--shadow-flat);
 }
 .card-flat img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* ==========================================================================
+   Tarjetas del catálogo: zoom con el mouse, segunda vista y aparición al bajar
+   ========================================================================== */
+.tcg-card-art { overflow: hidden; }
+.tcg-card-art img {
+  transform-origin: var(--zx, 50%) var(--zy, 50%);
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease;
+  will-change: transform;
+}
+.tcg-card-art .art-alt { position: absolute; inset: 0; opacity: 0; }
+
+@media (hover: hover) {
+  .tcg-card:hover .tcg-card-art img { transform: scale(1.14); }
+  /* Si el producto tiene una segunda foto, al pasar el mouse se muestra esa */
+  .tcg-card:hover .tcg-card-art .art-alt { opacity: 1; }
+  .tcg-card:hover .tcg-card-art .art-alt ~ .art-main,
+  .tcg-card:hover .tcg-card-art .art-main:has(~ .art-alt) { opacity: 0; }
+  /* Cartas sueltas: la tarjeta se ladea siguiendo el cursor */
+  .tcg-card.is-single:hover {
+    transform: perspective(900px) translateY(-5px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg));
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Aparición al bajar: usa las propiedades «translate» y «scale» para no chocar con el «transform» del hover */
+.tcg-card.reveal {
+  opacity: 0;
+  translate: 0 26px;
+  scale: 0.97;
+}
+.tcg-card.reveal.is-in {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease,
+    opacity 0.55s ease var(--d, 0ms),
+    translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms),
+    scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcg-card.reveal { opacity: 1; translate: none; scale: none; }
+  .tcg-card-art img, .tcg-card.is-single:hover { transition: none; transform: none; }
+}

@@ -284,7 +284,10 @@ la orden** (`403 SIN_PERMISO` para cualquier otro). Un id inexistente responde `
 **Código:** `frontend/js/admin.js` → `backend/routes/ordenes.js`.
 
 *Cambiar estado:* acepta `pendiente`, `pagado`, `enviado` o `cancelado` (otro valor, `400`) y
-responde `404` si la orden no existe. *Eliminar:* borra un único documento. Como las líneas del
+responde `404` si la orden no existe. **Al cancelar, el servidor devuelve el stock de todas las
+líneas del pedido** (una sola vez); al reactivar un pedido cancelado lo vuelve a descontar y, si ya
+no alcanza, responde `409` y lo deja cancelado. *Eliminar:* borra un único documento (y devuelve el
+stock si el pedido estaba `pendiente` o `pagado`). Como las líneas del
 pedido viajan **embebidas**, desaparecen con él: es el equivalente del `ON DELETE CASCADE` de
 `DETALLE_ORDEN` sin escribir nada extra. Efecto colateral buscado: los productos que ese pedido
 bloqueaba quedan libres para borrarse (ver 7b).

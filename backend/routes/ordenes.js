@@ -4,8 +4,8 @@
 //   GET    /api/ordenes/mias         [token]  historial del usuario autenticado
 //   GET    /api/ordenes              [admin]  todas las órdenes
 //   GET    /api/ordenes/:id          [token]  detalle (dueño de la orden o admin)
-//   PUT    /api/ordenes/:id/estado   [admin]  cambiar estado
-//   DELETE /api/ordenes/:id          [admin]  eliminar
+//   PUT    /api/ordenes/:id/estado   [admin]  cambiar estado (cancelar devuelve el stock; reactivar lo vuelve a descontar)
+//   DELETE /api/ordenes/:id          [admin]  eliminar (si estaba pendiente o pagada, devuelve el stock)
 //
 // Flujo del checkout (diagrama de secuencia del informe):
 //   ValidarStock -> AutorizarPago (simulado) -> DescontarStock -> OrdenConfirmada
@@ -175,22 +175,69 @@ router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
   res.json(ordenDTO(orden));
 }));
 
+// Un pedido «cancelado» no tiene stock reservado; en cualquier otro estado, sí.
+const itemsParaStock = (orden) => (orden.items || []).map((i) => ({ id_producto: i.id_producto, cantidad: i.cantidad }));
+
+// Cambio de estado con efecto sobre el inventario:
+//   - a «cancelado»  -> devuelve el stock de TODAS las líneas del pedido (si compraron 40, vuelven 40).
+//   - de «cancelado» a otro estado -> lo vuelve a descontar (con la misma guarda atómica del checkout);
+//     si ya no alcanza, el pedido queda como estaba (cancelado) y se responde 409.
+// El cambio se hace con updateOne({ _id, estado: <estado leído> }): si dos administradores actúan a la
+// vez, solo uno gana y el stock se mueve una sola vez (el otro recibe 409 y puede reintentar).
 router.put('/:id/estado', ...soloAdmin, asyncHandler(async (req, res) => {
   const id = idDeParametro(req.params.id);
   const v = nuevoValidador();
   const estado = v.enum('estado', cuerpo(req).estado, ENUMS.estado);
   v.ok();
-  const r = await col('ordenes').updateOne({ _id: id }, { $set: { estado } });
-  if (r.matchedCount === 0) throw notFound('Orden no encontrada.');
-  res.json({ ok: true });
+
+  const orden = await col('ordenes').findOne({ _id: id });
+  if (!orden) throw notFound('Orden no encontrada.');
+  if (orden.estado === estado) return res.json({ ok: true, stock: 'sin_cambios' });
+
+  const r = await col('ordenes').updateOne({ _id: id, estado: orden.estado }, { $set: { estado } });
+  if (r.modifiedCount !== 1) {
+    throw conflict('El pedido cambió mientras lo editabas. Actualiza la lista e inténtalo de nuevo.', 'ORDEN_MODIFICADA');
+  }
+
+  if (estado === 'cancelado') {
+    await restaurarStock(itemsParaStock(orden));
+    return res.json({ ok: true, stock: 'devuelto' });
+  }
+
+  if (orden.estado === 'cancelado') {
+    const descontados = [];
+    for (const it of itemsParaStock(orden)) {
+      const d = await col('productos').updateOne(
+        { _id: it.id_producto, cantidad_disponible: { $gte: it.cantidad } },
+        { $inc: { cantidad_disponible: -it.cantidad } }
+      );
+      if (d.modifiedCount !== 1) {
+        await restaurarStock(descontados);
+        await col('ordenes').updateOne({ _id: id, estado }, { $set: { estado: 'cancelado' } });
+        const nombre = (orden.items.find((i) => i.id_producto === it.id_producto) || {}).nombre || `producto ${it.id_producto}`;
+        throw conflict(`No se puede reactivar el pedido: ya no hay stock suficiente de ${nombre}.`, 'SIN_STOCK', { productos: [it.id_producto] });
+      }
+      descontados.push(it);
+    }
+    return res.json({ ok: true, stock: 'descontado' });
+  }
+
+  res.json({ ok: true, stock: 'sin_cambios' });
 }));
 
 // Los ítems están embebidos en la orden, así que al eliminarla desaparecen con
 // ella (el CASCADE de DETALLE_ORDEN en la Etapa 1 ya no necesita una regla aparte).
+// Si el pedido estaba «pendiente» o «pagado» (mercadería aún no despachada) se devuelve su stock;
+// «enviado» ya salió de la tienda y «cancelado» ya se devolvió al cancelarlo.
 router.delete('/:id', ...soloAdmin, asyncHandler(async (req, res) => {
-  const r = await col('ordenes').deleteOne({ _id: idDeParametro(req.params.id) });
+  const id = idDeParametro(req.params.id);
+  const orden = await col('ordenes').findOne({ _id: id });
+  if (!orden) throw notFound('Orden no encontrada.');
+  const r = await col('ordenes').deleteOne({ _id: id });
   if (r.deletedCount === 0) throw notFound('Orden no encontrada.');
-  res.json({ ok: true });
+  const devolver = orden.estado === 'pendiente' || orden.estado === 'pagado';
+  if (devolver) await restaurarStock(itemsParaStock(orden));
+  res.json({ ok: true, stock: devolver ? 'devuelto' : 'sin_cambios' });
 }));
 
 module.exports = router;

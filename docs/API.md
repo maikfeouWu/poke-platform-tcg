@@ -593,12 +593,21 @@ Cambia el estado de un pedido. **Acceso:** administrador.
 
 | Código | `codigo` | Cuándo |
 |:------:|----------|--------|
-| 200 | — | Cuerpo: `{ "ok": true }` |
+| 200 | — | Cuerpo: `{ "ok": true, "stock": "devuelto" \| "descontado" \| "sin_cambios" }` |
 | 400 | `DATOS_INVALIDOS` | `id` inválido o estado fuera de la lista |
 | 401 / 403 | ver autenticación | Sin token válido / no es administrador |
 | 404 | `NO_ENCONTRADO` | No existe la orden |
+| 409 | `SIN_STOCK` | Se intentó reactivar un pedido cancelado y ya no hay stock suficiente de alguna línea (el pedido sigue cancelado) |
+| 409 | `ORDEN_MODIFICADA` | Otro administrador cambió el pedido a la vez; hay que actualizar la lista y reintentar |
 
-El cambio de estado **no** devuelve el stock: ver [limitaciones conocidas](#84-limitaciones-conocidas).
+**Efecto sobre el stock** (`stock` en la respuesta):
+
+- Pasar un pedido a `cancelado` **devuelve** el stock de todas sus líneas (si se compraron 40
+  unidades, vuelven las 40): `"stock": "devuelto"`. Cancelarlo otra vez no suma de nuevo.
+- Pasar un pedido de `cancelado` a otro estado lo **vuelve a descontar** con la misma guarda atómica
+  del checkout: `"stock": "descontado"`. Si ya no alcanza, responde `409 SIN_STOCK` y el pedido
+  queda cancelado, sin descontar nada.
+- Cualquier otro cambio (por ejemplo `pagado` → `enviado`) no mueve stock: `"stock": "sin_cambios"`.
 
 #### `DELETE /api/ordenes/:id`
 
@@ -607,10 +616,14 @@ Elimina un pedido. Como sus líneas van embebidas en el mismo documento, se elim
 
 | Código | `codigo` | Cuándo |
 |:------:|----------|--------|
-| 200 | — | Cuerpo: `{ "ok": true }` |
+| 200 | — | Cuerpo: `{ "ok": true, "stock": "devuelto" \| "sin_cambios" }` |
 | 400 | `DATOS_INVALIDOS` | `id` no es un entero positivo |
 | 401 / 403 | ver autenticación | Sin token válido / no es administrador |
 | 404 | `NO_ENCONTRADO` | No existe la orden |
+
+Si el pedido estaba `pendiente` o `pagado` (la mercadería no ha salido de la tienda), su stock se
+**devuelve** (`"stock": "devuelto"`). Si estaba `enviado` ya salió, y si estaba `cancelado` ya se
+devolvió al cancelarlo: en ambos casos `"stock": "sin_cambios"`.
 
 ---
 
@@ -2152,8 +2165,9 @@ y en [MODELO_NOSQL.md](MODELO_NOSQL.md#9-consistencia-del-checkout-sin-transacci
 
 Para no sorprender a quien use o evalúe la API:
 
-- **Cancelar o eliminar un pedido no devuelve el stock.** Cambiar el estado a `cancelado`, o borrar
-  el pedido, solo modifica el pedido; reponer el stock se hace editando el producto.
+- **Devolver el stock al cancelar no es una transacción:** el cambio de estado y la devolución son
+  dos operaciones seguidas. Si el servidor se detuviera justo entre ambas, el pedido quedaría
+  cancelado sin que el stock se haya repuesto (se corrige editando el producto).
 - **El estado de un pedido puede cambiar a cualquier valor** de la lista (no hay una máquina de
   estados que impida, por ejemplo, pasar de `enviado` a `pendiente`).
 - **El pago es simulado:** siempre se aprueba y la referencia es del tipo `SIM-XXXXXXXXXX`. La rama
