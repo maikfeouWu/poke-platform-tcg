@@ -24,8 +24,8 @@ const groupIdioma = document.getElementById('groupIdioma');
 const groupCondicion = document.getElementById('groupCondicion');
 const groupAcabado = document.getElementById('groupAcabado');
 
-// Barra de precio (0 a 1 millón de pesos)
-const PRECIO_TOPE = 1000000;
+// Barra de precio (0 a 500 mil pesos). El extremo derecho es «sin límite»: los productos más caros también se muestran.
+const PRECIO_TOPE = 500000;
 const selectorPrecio = document.getElementById('filterPrecio');
 const burbujaPrecio = document.getElementById('priceBubble');
 const resumenPrecio = document.getElementById('precioResumen');
@@ -109,7 +109,7 @@ async function loadProductos({ siguiente = false } = {}) {
     if (chipState.acabado) params.set('acabado', chipState.acabado);
   }
 
-  // Barra de precio: en el extremo derecho (1.000.000) no se limita el precio.
+  // Barra de precio: en el extremo derecho (500.000) no se limita el precio, así que se ven también los productos más caros.
   const precioMax = Number(selectorPrecio.value);
   if (precioMax < PRECIO_TOPE) params.set('precio_max', precioMax);
 
@@ -215,7 +215,14 @@ function descripcionHTML(texto) {
 
 // La carta aparece girando desde el costado, se inclina siguiendo el cursor (o el dedo) con un brillo
 // que la acompaña, y si tiene foto del reverso se puede girar para verla por detrás.
-function escenaCartaHTML(nombre, foto) {
+function escenaCartaHTML(nombre, foto, es3D) {
+  if (!es3D) {
+    // Sellados y accesorios: la foto tal cual, sin movimiento ni reverso.
+    return `
+    <div class="card-flat" id="cardScene">
+      ${foto ? `<img id="modalImg" src="${esc(foto)}" alt="${esc(nombre)}" data-fallback>` : '<span class="placeholder-glyph">⬡</span>'}
+    </div>`;
+  }
   return `
     <div class="card3d-scene" id="cardScene" tabindex="0" role="img" aria-label="Carta en 3D: arrastra para girarla, o usa las flechas del teclado">
       <div class="card3d-tilt is-resting" id="cardTilt">
@@ -323,17 +330,19 @@ async function openProductModal(id) {
   const miFicha = ++numeroFicha;
   // La carta se muestra ya, con la miniatura del listado; el resto de la ficha llega después.
   const previo = productosVisibles.find((p) => String(p.id_producto) === String(id));
+  // El giro en 3D y el reverso son solo para las cartas sueltas (singles); sellados y accesorios van como foto fija.
+  const es3D = currentTipo === 'single';
   modalContent.innerHTML = `
     <div class="modal-grid">
       <div class="modal-left">
-        ${escenaCartaHTML(previo ? previo.nombre : '', previo ? fotoListado(previo) : null)}
+        ${escenaCartaHTML(previo ? previo.nombre : '', previo ? fotoListado(previo) : null, es3D)}
         <div id="cardControls"></div>
       </div>
       <div id="modalInfo"><p>Cargando ficha del producto…</p></div>
     </div>`;
   modalOverlay.style.display = 'flex';
   enlazarFallbackImagenes(modalContent);
-  activarInclinacion(document.getElementById('cardScene'));
+  if (es3D) activarInclinacion(document.getElementById('cardScene'));
 
   try {
     const p = await apiGet(`/productos/${encodeURIComponent(id)}`);
@@ -389,7 +398,7 @@ async function openProductModal(id) {
     iniciarAcordeones(document.getElementById('modalInfo'));
 
     // Foto completa del anverso: se descarga aparte y reemplaza a la miniatura cuando ya está lista.
-    const frente = modalContent.querySelector('.card3d-face.front');
+    const frente = es3D ? modalContent.querySelector('.card3d-face.front') : document.getElementById('cardScene');
     if (p.imagen_url) {
       const completa = new Image();
       completa.onload = () => {
@@ -407,8 +416,8 @@ async function openProductModal(id) {
       completa.src = p.imagen_url;
     }
 
-    // Reverso: todas las cartas muestran el mismo reverso (img/reverso-pokemon.webp). Ya no se sube uno por producto.
-    {
+    // Reverso: todas las cartas sueltas muestran el mismo reverso (img/reverso-pokemon.webp). Ya no se sube uno por producto.
+    if (es3D) {
       const dorso = document.createElement('div');
       dorso.className = 'card3d-face back';
       dorso.innerHTML = `<img src="${REVERSO_POR_DEFECTO}" alt="${esc(p.nombre)} (reverso)" data-fallback>`;
@@ -485,7 +494,7 @@ document.getElementById('applyFilters').addEventListener('click', () => {
   document.querySelector('.results-meta').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-// --- Barra de precio: 0 a 1.000.000, con una pelota que se arrastra -------------------
+// --- Barra de precio: 0 a 500.000, con una pelota que se arrastra -------------------
 const TAMANO_PELOTA = 26; // px, igual que en el CSS
 let esperaPrecio = 0;
 

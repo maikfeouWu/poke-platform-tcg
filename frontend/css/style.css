@@ -1455,3 +1455,16 @@ td.row-actions button + button { margin-left: 8px; }
   .pdp-title { font-size: 1.5rem; }
   .pdp-price { font-size: 1.8rem; }
 }
+
+/* Sellados y accesorios: la foto tal cual, sin movimiento */
+.card-flat {
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: linear-gradient(150deg, var(--art-a), var(--art-b));
+  box-shadow: 0 10px 24px rgba(20, 8, 40, 0.35);
+}
+.card-flat img { width: 100%; height: 100%; object-fit: contain; display: block; }

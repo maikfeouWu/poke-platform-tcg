@@ -126,12 +126,12 @@
           <span class="acc-title">Precio</span><span class="acc-value" data-acc-value id="precioResumen">Sin límite</span><span class="acc-chev" aria-hidden="true"></span>
         </button>
         <div class="acc-panel" id="panelPrecio"><div class="acc-inner"><div class="acc-pad">
-          <!-- Una barra de 0 a 1 millón: mueve la pelota y el globito muestra el precio máximo -->
+          <!-- Una barra de 0 a 500 mil: mueve la pelota y el globito muestra el precio máximo -->
           <div class="price-track" id="priceTrack">
             <output class="price-bubble" id="priceBubble" for="filterPrecio">Sin límite</output>
-            <input type="range" id="filterPrecio" min="0" max="1000000" step="5000" value="1000000" aria-label="Precio máximo en pesos chilenos" aria-valuetext="Sin límite">
+            <input type="range" id="filterPrecio" min="0" max="500000" step="1000" value="500000" aria-label="Precio máximo en pesos chilenos" aria-valuetext="Sin límite">
           </div>
-          <div class="price-scale" aria-hidden="true"><span>$0</span><span>$1.000.000</span></div>
+          <div class="price-scale" aria-hidden="true"><span>$0</span><span>$500.000</span></div>
         </div></div></div>
       </div>
 
