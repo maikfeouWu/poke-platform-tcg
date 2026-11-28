@@ -217,10 +217,10 @@ grid.addEventListener('pointermove', (e) => {
   cancelAnimationFrame(cuadroZoom);
   cuadroZoom = requestAnimationFrame(() => {
     card.style.setProperty('--zx', `${(x * 100).toFixed(0)}%`);
-    card.style.setProperty('--zy', `${Math.min(100, y * 140).toFixed(0)}%`);
+    card.style.setProperty('--zy', `${(y * 100).toFixed(0)}%`);
     if (card.classList.contains('is-single') && !reducirMovimiento.matches) {
-      card.style.setProperty('--ty', `${((x - 0.5) * 10).toFixed(1)}deg`);
-      card.style.setProperty('--tx', `${((0.5 - y) * 8).toFixed(1)}deg`);
+      card.style.setProperty('--ty', `${((x - 0.5) * 5).toFixed(1)}deg`);
+      card.style.setProperty('--tx', `${((0.5 - y) * 4).toFixed(1)}deg`);
     }
   });
 });

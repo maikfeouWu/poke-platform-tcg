@@ -60,6 +60,7 @@
   --shadow-card3d: rgba(20, 8, 40, 0.45);
   --shadow-flat: rgba(20, 8, 40, 0.35);
   --danger-hi: #d13a40;
+  --on-primary: #ffffff;               /* texto sobre botones y etiquetas de color primario */
   --btn-hi: #7f47ae;                   /* parte alta (más clara) del degradado de los botones */
   --btn-hi-hover: #8a50bd;
   --btn-edge: #4a2470;                 /* canto inferior de los botones (da la sensación de relieve) */
@@ -200,7 +201,7 @@ button, input, select {
 
 .cart-count {
   background: var(--gold);
-  color: #ffffff;
+  color: var(--on-primary);
   font-weight: 700;
   border-radius: 999px;
   min-width: 20px;
@@ -339,7 +340,7 @@ select option {
 
 .btn-primary {
   background: var(--gold);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .btn-primary:hover { background: var(--primary-hover); }
@@ -396,7 +397,7 @@ select option {
 .tab-btn.is-active {
   background: var(--gold);
   border-color: var(--gold);
-  color: #ffffff;
+  color: var(--on-primary);
   font-weight: 600;
 }
 
@@ -1152,7 +1153,7 @@ td.row-actions button + button { margin-left: 8px; }
   padding: 3px 10px;
   border-radius: 8px;
   background: var(--gold);
-  color: #ffffff;
+  color: var(--on-primary);
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1430,21 +1431,21 @@ td.row-actions button + button { margin-left: 8px; }
 .tcg-card-art { overflow: hidden; }
 .tcg-card-art img {
   transform-origin: var(--zx, 50%) var(--zy, 50%);
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease;
   will-change: transform;
 }
 .tcg-card-art .art-alt { position: absolute; inset: 0; opacity: 0; }
 
 @media (hover: hover) {
-  .tcg-card:hover .tcg-card-art img { transform: scale(1.14); }
+  .tcg-card:hover .tcg-card-art img { transform: scale(1.06); }
   /* Si el producto tiene una segunda foto, al pasar el mouse se muestra esa */
   .tcg-card:hover .tcg-card-art .art-alt { opacity: 1; }
   .tcg-card:hover .tcg-card-art .art-alt ~ .art-main,
   .tcg-card:hover .tcg-card-art .art-main:has(~ .art-alt) { opacity: 0; }
   /* Cartas sueltas: la tarjeta se ladea siguiendo el cursor */
   .tcg-card.is-single:hover {
-    transform: perspective(900px) translateY(-5px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg));
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+    transform: perspective(1000px) translateY(-3px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg));
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
   }
 }
 
