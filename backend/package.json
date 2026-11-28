@@ -17,6 +17,7 @@
     "docs:validar": "node scripts/validar-ejemplos.js",
     "control3:calcular": "node scripts/control3-calcular.js",
     "verify:nosql": "node --no-warnings scripts/verificar-consultas.js",
+    "demo:sql": "node --no-warnings scripts/demo-sql.js",
     "test": "node --test test/api.test.js test/almacenamiento.test.js",
     "test:almacenamiento": "node --test test/almacenamiento.test.js"
   },
