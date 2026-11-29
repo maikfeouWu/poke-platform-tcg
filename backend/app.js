@@ -21,6 +21,7 @@ const authRouter = require('./routes/auth');
 const productosRouter = require('./routes/productos');
 const usuariosRouter = require('./routes/usuarios');
 const ordenesRouter = require('./routes/ordenes');
+const sqlRouter = require('./routes/sql');
 
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
@@ -92,6 +93,7 @@ function crearApp() {
   app.use('/api/productos', productosRouter);
   app.use('/api/usuarios', usuariosRouter);
   app.use('/api/ordenes', ordenesRouter);
+  app.use('/api/sql', sqlRouter);
   app.use('/api', rutaNoEncontrada);
 
   // Frontend estático (catálogo, checkout, cuenta, admin)

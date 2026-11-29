@@ -2238,3 +2238,26 @@ Integrar una pasarela de pago real (Webpay o Mercado Pago) con confirmación as�
 Redis; transacciones multi-documento sobre un *replica set*; devolver el stock al cancelar un pedido;
 paginación en los listados de administración; y una especificación OpenAPI para generar clientes y
 pruebas automáticas.
+
+---
+
+## Apéndice — Espejo relacional (SQL) de la API
+
+Además de los endpoints sobre MongoDB, la API expone el CRUD de **productos** sobre el modelo relacional de la
+Etapa 1 (`database/relacional/`), ejecutando SQL real. Es una base **SQLite en memoria** creada al primer uso con
+`01_schema.sql` y `02_seed.sql`; se reinicia al reiniciar el servidor y **no reemplaza a MongoDB** (la tienda, las
+cuentas y los pedidos siguen en MongoDB). Requiere Node 22.5 o superior (`node:sqlite`); con una versión menor
+responde `503 SQL_NO_DISPONIBLE` y el resto de la API no se ve afectada. Todas las respuestas incluyen el campo
+`motor` para dejar claro de qué base vienen.
+
+| Método | Ruta | Acceso | SQL que ejecuta |
+| --- | --- | --- | --- |
+| GET | `/api/sql/productos?tipo_producto=` | público | `SELECT … FROM PRODUCTO WHERE tipo_producto = ?` |
+| GET | `/api/sql/productos/:id` | público | `SELECT … FROM PRODUCTO WHERE id_producto = ?` |
+| POST | `/api/sql/productos` | administrador | `INSERT INTO PRODUCTO …` e `INSERT INTO ACCESORIO …` (solo accesorios) |
+| PUT | `/api/sql/productos/:id` | administrador | `UPDATE PRODUCTO SET precio_actual = …, cantidad_disponible = …` |
+| DELETE | `/api/sql/productos/:id` | administrador | `DELETE FROM PRODUCTO …`; `409 PRODUCTO_CON_VENTAS` si hay filas en `DETALLE_ORDEN` (ON DELETE RESTRICT) |
+| POST | `/api/sql/reiniciar` | administrador | Vuelve a cargar el esquema y los datos de ejemplo |
+
+Ejemplo: `POST /api/sql/productos` con `{ "nombre": "Demo Deck Box", "precio_actual": 7900, "cantidad_disponible": 10, "tipo_producto": "accesorio", "imagen_url": "https://placehold.co/400x560" }`
+responde `201 { "motor": "SQLite en memoria (modelo relacional de la Etapa 1)", "id_producto": 18 }`.
