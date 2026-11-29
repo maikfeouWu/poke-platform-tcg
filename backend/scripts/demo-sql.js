@@ -7,7 +7,7 @@
 // tabla ANTES y DESPUÉS de cada una, más un caso de error (la regla RESTRICT de las claves foráneas).
 // No toca MongoDB ni ningún archivo: todo ocurre en memoria.
 //
-// Requisito: Node >= 22.5 (módulo node:sqlite).
+// Requisito: Node >= 22.13 (módulo node:sqlite).
 
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +16,7 @@ let DatabaseSync;
 try {
   ({ DatabaseSync } = require('node:sqlite'));
 } catch {
-  console.error('Este script necesita Node 22.5 o superior (módulo node:sqlite).');
+  console.error('Este script necesita Node 22.13 o superior (módulo node:sqlite).');
   process.exit(2);
 }
 

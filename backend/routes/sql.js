@@ -11,7 +11,7 @@
 // (esquema de 8 tablas + datos de ejemplo) y consultada con SQL real. Existe para demostrar que el
 // modelo relacional de la Etapa 1 responde detrás de la misma API. NO reemplaza a MongoDB: el
 // catálogo, las cuentas y los pedidos de la tienda siguen en MongoDB, y esta base se reinicia al
-// reiniciar el servidor. Requiere Node 22.5 o superior (módulo node:sqlite); con una versión menor
+// reiniciar el servidor. Requiere Node 22.13 o superior (módulo node:sqlite); con una versión menor
 // responde 503 SQL_NO_DISPONIBLE y el resto de la API no se ve afectada.
 
 const fs = require('fs');
@@ -36,7 +36,7 @@ function abrir() {
   try {
     ({ DatabaseSync } = require('node:sqlite'));
   } catch {
-    throw new HttpError(503, 'La base SQL necesita Node 22.5 o superior en el servidor.', 'SQL_NO_DISPONIBLE');
+    throw new HttpError(503, 'La base SQL necesita Node 22.13 o superior en el servidor.', 'SQL_NO_DISPONIBLE');
   }
   const nueva = new DatabaseSync(':memory:');
   nueva.exec(fs.readFileSync(path.join(DIR_SQL, '01_schema.sql'), 'utf8'));

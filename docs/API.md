@@ -2246,7 +2246,7 @@ pruebas automáticas.
 Además de los endpoints sobre MongoDB, la API expone el CRUD de **productos** sobre el modelo relacional de la
 Etapa 1 (`database/relacional/`), ejecutando SQL real. Es una base **SQLite en memoria** creada al primer uso con
 `01_schema.sql` y `02_seed.sql`; se reinicia al reiniciar el servidor y **no reemplaza a MongoDB** (la tienda, las
-cuentas y los pedidos siguen en MongoDB). Requiere Node 22.5 o superior (`node:sqlite`); con una versión menor
+cuentas y los pedidos siguen en MongoDB). Requiere Node 22.13 o superior (`node:sqlite`); con una versión menor
 responde `503 SQL_NO_DISPONIBLE` y el resto de la API no se ve afectada. Todas las respuestas incluyen el campo
 `motor` para dejar claro de qué base vienen.
 
